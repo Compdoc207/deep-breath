@@ -159,26 +159,9 @@ struct HomeView: View {
                                 BigNumber(text: downloadsItems.map { "\($0)" } ?? "–")
                             }
                         }
-                        if !tabs.connected.isEmpty {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Button(engine.closingTabs ? "Closing tabs…" : "Close \(staleCount) stale tab\(staleCount == 1 ? "" : "s")") {
-                                    confirmTabs = true
-                                }
-                                .buttonStyle(PaperButtonStyle(primary: staleCount > 0))
-                                .disabled(staleCount == 0 || engine.closingTabs || engine.isBusy)
-                                if let msg = engine.tabMessage {
-                                    Text(msg).font(Typeface.body(13)).foregroundStyle(Paper.stone)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                            .confirmationDialog(confirmTitle, isPresented: $confirmTabs) {
-                                Button("Close \(staleCount) tab\(staleCount == 1 ? "" : "s")") {
-                                    Task { await engine.closeStaleTabsNow() }
-                                }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("Not looked at for \(tabs.staleHours) hours. Pinned tabs, tabs playing sound and kept sites stay open. Command-Shift-T reopens a tab.")
-                            }
+                        if let msg = engine.tabMessage {
+                            Text(msg).font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         MemoryTimelineView(totalGB: Double(s.total) / Fmt.gib)
                         GrowingAppsView()
@@ -196,6 +179,21 @@ struct HomeView: View {
                     .keyboardShortcut(.defaultAction)
                 Button("Sweep the Desktop") { Task { await sweep.start() } }
                     .buttonStyle(PaperButtonStyle())
+                if !tabs.connected.isEmpty {
+                    Button(engine.closingTabs ? "Closing tabs…" : "Close \(staleCount) stale tab\(staleCount == 1 ? "" : "s")") {
+                        confirmTabs = true
+                    }
+                    .buttonStyle(PaperButtonStyle())
+                    .disabled(staleCount == 0 || engine.closingTabs || engine.isBusy)
+                    .confirmationDialog(confirmTitle, isPresented: $confirmTabs) {
+                        Button("Close \(staleCount) tab\(staleCount == 1 ? "" : "s")") {
+                            Task { await engine.closeStaleTabsNow() }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Not looked at for \(tabs.staleHours) hours. Pinned tabs, tabs playing sound and kept sites stay open. Command-Shift-T reopens a tab.")
+                    }
+                }
                 if settings.practiceRun {
                     StatusMark(kind: .needsYou)
                     Text("Practice run: nothing closes.")
