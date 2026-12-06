@@ -45,8 +45,8 @@ Even with practice off, nothing quits until you press **Exhale**, and every quit
 
 ## The logo
 
-Put the power-tree PNG (the 154 × 174 px file, transparent background) at `Resources/logo.png`
-and rebuild. Until then the app uses a plain tree symbol, and there is no app icon.
+`Resources/logo.png` is the power tree (154 × 174 px, transparent). The app tints it: brand green in the header,
+the clean-score colour inside the gauge. The build script also turns it into the app icon.
 
 ## Layout
 
