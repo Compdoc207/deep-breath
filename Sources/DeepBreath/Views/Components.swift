@@ -10,6 +10,8 @@ struct GaugeView: View {
     var score: Double
     var breathing = false
     var showReadout = true
+    /// Set by the guided breath: the logo fades on the in-breath and returns on the out-breath.
+    var markOpacity: Double? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var inhaled = false
@@ -22,7 +24,7 @@ struct GaugeView: View {
             VStack(spacing: 0) {
                 LogoMark(fraction: score / 100, ringColour: colour, treeColour: colour)
                     .frame(height: markHeight)
-                    .opacity(breathing && inhaled ? 0.6 : 1)
+                    .opacity(markOpacity ?? (breathing && inhaled ? 0.6 : 1))
                     .animation(reduceMotion ? nil : .easeOut(duration: 2.4), value: score)
                 if showReadout {
                     VStack(spacing: 2) {

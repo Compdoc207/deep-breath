@@ -5,6 +5,8 @@ struct RulesView: View {
     @EnvironmentObject private var settings: BreathSettings
     @Environment(\.dismiss) private var dismiss
     @State private var newTerm = ""
+    @State private var loginOn = LoginItem.isOn
+    @State private var loginMessage: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,6 +31,12 @@ struct RulesView: View {
                         settingRow(isOn: $settings.chimes,
                                    title: "Chimes",
                                    note: "One chime when a run starts, two notes when it finishes, a low tone when something needs you.")
+                        settingRow(isOn: $settings.guidedBreath,
+                                   title: "Guided breath",
+                                   note: "Three rounds of breathe in 4, hold 4, breathe out 6 while the Mac recovers, about 42 seconds. Skip any time.")
+                        settingRow(isOn: $settings.breathTones,
+                                   title: "Breath tones",
+                                   note: "A very soft tone at each change of the guided breath, so you can close your eyes. Follows Chimes.")
                         settingRow(isOn: $settings.reflections,
                                    title: "Stoic reflection",
                                    note: "A different line from Marcus Aurelius, Seneca or Epictetus on each breath, to steady yourself while the Mac recovers.")
@@ -43,6 +51,48 @@ struct RulesView: View {
                             .frame(width: 140)
                             Text("without being in front").font(Typeface.body(13)).foregroundStyle(Paper.stone)
                         }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Start and shortcut").font(Typeface.heading(19))
+                        settingRow(isOn: $loginOn,
+                                   title: "Open at login",
+                                   note: "Start Deep Breath with the Mac. Works best once the app is in your Applications folder.")
+                        if let loginMessage {
+                            Text(loginMessage).font(Typeface.body(13)).foregroundStyle(Paper.terra)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        settingRow(isOn: $settings.shortcut,
+                                   title: "Breath shortcut: \(HotKey.label)",
+                                   note: "Starts a breath from any app.")
+                        settingRow(isOn: $settings.liveDockIcon,
+                                   title: "Live Dock icon",
+                                   note: "The Dock icon's ring shows the clean score, red to green.")
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Gentle reminders").font(Typeface.heading(19))
+                        settingRow(isOn: $settings.reminders,
+                                   title: "Remind me when the Mac needs a breath",
+                                   note: "A small pop-up from the menu bar with one low tone. Never while screen sharing or full screen.")
+                        HStack(spacing: 10) {
+                            Text("When pressure is elevated for").font(Typeface.body(14))
+                            Picker("", selection: $settings.reminderAfterMinutes) {
+                                ForEach(BreathSettings.reminderMinuteChoices, id: \.self) { m in Text("\(m) minutes").tag(m) }
+                            }
+                            .labelsHidden().frame(width: 130)
+                            Text("or critical at any time").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                        }
+                        .disabled(!settings.reminders)
+                        HStack(spacing: 10) {
+                            Text("At least").font(Typeface.body(14))
+                            Picker("", selection: $settings.reminderSpacingHours) {
+                                ForEach(BreathSettings.reminderSpacingChoices, id: \.self) { h in Text("\(h) hour\(h == 1 ? "" : "s")").tag(h) }
+                            }
+                            .labelsHidden().frame(width: 110)
+                            Text("between reminders").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                        }
+                        .disabled(!settings.reminders)
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -86,7 +136,10 @@ struct RulesView: View {
                 .padding(28)
             }
         }
-        .frame(width: 600, height: 640)
+        .frame(width: 640, height: 760)
+        .onChange(of: loginOn) { _, on in
+            loginMessage = LoginItem.set(on)
+        }
         .background(Paper.bg)
         .preferredColorScheme(.light)
     }

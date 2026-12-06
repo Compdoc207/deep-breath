@@ -170,6 +170,16 @@ enum Logo {
     /// Just the tree, at 4x, on the same 154 x 174 canvas as the logo.
     static let tree: NSImage? = load("logo-tree.png")
 
+    /// A copy of a template image filled with one colour.
+    static func tinted(_ image: NSImage, _ colour: NSColor) -> NSImage {
+        NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect)
+            colour.set()
+            rect.fill(using: .sourceIn)
+            return true
+        }
+    }
+
     private static func load(_ name: String) -> NSImage? {
         guard let url = ResourceLocator.url(name) else { return nil }
         return NSImage(contentsOf: url)

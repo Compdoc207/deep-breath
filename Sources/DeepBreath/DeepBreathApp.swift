@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 @main
 struct DeepBreathApp: App {
@@ -17,16 +18,20 @@ struct DeepBreathApp: App {
                 .environmentObject(model.keepList)
                 .environmentObject(model.settings)
                 .environmentObject(model.stats)
+                .environmentObject(model.history)
+                .environmentObject(model.growth)
+                .environmentObject(model.journal)
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 940, height: 700)
+        .defaultSize(width: 1040, height: 820)
 
         MenuBarExtra {
             MenuBarView()
                 .environmentObject(model.monitor)
                 .environmentObject(model.engine)
+                .environmentObject(model.settings)
         } label: {
-            MenuBarLabel(monitor: model.monitor)
+            MenuBarLabel(monitor: model.monitor, engine: model.engine)
         }
         .menuBarExtraStyle(.window)
     }
@@ -38,19 +43,55 @@ final class AppModel: ObservableObject {
     let keepList: KeepList
     let settings: BreathSettings
     let stats: LifetimeStats
+    let history: MemoryHistory
+    let growth: GrowthWatcher
+    let journal: Journal
     let engine: BreathEngine
+    let reminders: ReminderCenter
+    let dock = DockIconController()
+    private var watchers: Set<AnyCancellable> = []
 
     init() {
         let monitor = MemoryMonitor()
         let keepList = KeepList()
         let settings = BreathSettings()
         let stats = LifetimeStats()
+        let history = MemoryHistory()
+        let journal = Journal()
+        let engine = BreathEngine(monitor: monitor, keepList: keepList, settings: settings, stats: stats,
+                                  history: history, journal: journal)
         self.monitor = monitor
         self.keepList = keepList
         self.settings = settings
         self.stats = stats
-        self.engine = BreathEngine(monitor: monitor, keepList: keepList, settings: settings, stats: stats)
+        self.history = history
+        self.growth = GrowthWatcher()
+        self.journal = journal
+        self.engine = engine
+        self.reminders = ReminderCenter(monitor: monitor, settings: settings, journal: journal, engine: engine)
+
         ActivityTracker.shared.start()
         Chimes.shared.enabled = settings.chimes
+        reminders.start()
+
+        // Live Dock icon: the ring follows the clean score, including during a breath.
+        let dock = self.dock
+        settings.$liveDockIcon
+            .sink { on in dock.setEnabled(on) }
+            .store(in: &watchers)
+        monitor.$snapshot
+            .combineLatest(engine.$liveUsed, settings.$liveDockIcon)
+            .sink { snapshot, live, on in
+                if on { dock.update(score: CleanScore.memory(snapshot, used: live)) }
+            }
+            .store(in: &watchers)
+
+        // Control-Option-B from anywhere.
+        settings.$shortcut
+            .sink { on in on ? HotKey.shared.register() : HotKey.shared.unregister() }
+            .store(in: &watchers)
+        settings.$chimes
+            .sink { on in Chimes.shared.enabled = on }
+            .store(in: &watchers)
     }
 }

@@ -1,22 +1,49 @@
 import SwiftUI
 
-/// Exhale: the breathing ring and the falling gauge, each item ticking off as it closes.
+/// Exhale: the logo gauge climbing as apps close, each item ticking off, the guided breath
+/// beside it and a Stoic reflection underneath.
 struct RunningView: View {
     @EnvironmentObject private var engine: BreathEngine
     @EnvironmentObject private var monitor: MemoryMonitor
+    @EnvironmentObject private var settings: BreathSettings
 
     var body: some View {
         let s = monitor.snapshot
+        let liveUsed = engine.liveUsed ?? s.used
         HStack(alignment: .center, spacing: 40) {
-            let liveUsed = engine.liveUsed ?? s.used
-            GaugeView(used: liveUsed, total: s.total,
-                      score: CleanScore.memory(s, used: liveUsed), breathing: true)
-                .frame(width: 250, height: 340)
-                .frame(maxWidth: .infinity)
+            VStack(spacing: 18) {
+                if let start = engine.breathStart {
+                    TimelineView(.animation) { context in
+                        let state = BreathPattern.state(at: context.date.timeIntervalSince(start))
+                        let done = state.finished || engine.breathSkipped
+                        VStack(spacing: 18) {
+                            GaugeView(used: liveUsed, total: s.total,
+                                      score: CleanScore.memory(s, used: liveUsed),
+                                      markOpacity: done ? 1 : BreathPattern.treeOpacity(state))
+                                .frame(width: 230, height: 310)
+                            if !engine.breathSkipped {
+                                BreathPacerView(state: state, onSkip: { engine.skipBreath() })
+                                    .frame(maxWidth: 330)
+                            }
+                        }
+                        .onChange(of: cueKey(state)) { _, _ in
+                            if settings.breathTones && settings.chimes && !done {
+                                Chimes.shared.breathCue(state.phase)
+                            }
+                        }
+                    }
+                } else {
+                    GaugeView(used: liveUsed, total: s.total,
+                              score: CleanScore.memory(s, used: liveUsed), breathing: true)
+                        .frame(width: 230, height: 310)
+                }
+            }
+            .frame(maxWidth: .infinity)
 
             VStack(alignment: .leading, spacing: 14) {
                 Text("Exhale").font(Typeface.heading(30)).tracking(-0.6)
                 Text(subtitle).font(Typeface.body(14)).foregroundStyle(Paper.stone)
+                    .fixedSize(horizontal: false, vertical: true)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         if engine.runItems.isEmpty {
@@ -32,7 +59,7 @@ struct RunningView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 260)
+                .frame(maxHeight: 220)
                 if let r = engine.reflection {
                     Hairrule().padding(.top, 6)
                     ReflectionView(reflection: r)
@@ -43,11 +70,20 @@ struct RunningView: View {
         .padding(32)
     }
 
+    /// Changes once per phase, so a tone plays at each change.
+    private func cueKey(_ s: BreathPattern.State) -> Int {
+        s.finished ? -1 : s.round * 10 + s.phase.rawValue
+    }
+
     private var subtitle: String {
-        if case let .settling(n) = engine.stage {
-            return "Letting memory settle: \(n) s. Breathe with the logo, in as it fades and out as it returns."
+        switch engine.stage {
+        case let .settling(n):
+            return "Letting memory settle before measuring again: \(n) s."
+        case .breathing:
+            return "Memory has settled. Finishing the breath with you."
+        default:
+            return engine.settings.practiceRun ? "Practice run: going through the list without quitting." : "Asking each app to quit, the same as Command-Q."
         }
-        return engine.settings.practiceRun ? "Practice run: going through the list without quitting." : "Asking each app to quit, the same as Command-Q."
     }
 
     private func mark(_ s: RunItem.State) -> StatusMark.Kind {
@@ -110,7 +146,7 @@ struct ResultsView: View {
                         .background(Paper.linen)
 
                         if let reflection = engine.reflection {
-                            ReflectionView(reflection: reflection, label: "To carry with you")
+                            CarryWithYou(reflection: reflection)
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
@@ -209,5 +245,66 @@ struct ReflectionView: View {
         .frame(maxWidth: 560, alignment: .leading)
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The reflection on the results, with a star to keep it and one line for the journal.
+struct CarryWithYou: View {
+    var reflection: Reflection
+    @EnvironmentObject private var journal: Journal
+    @State private var note = ""
+    @State private var saved = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("To carry with you").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                Spacer()
+                Button {
+                    journal.toggleFavourite(reflection)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: journal.isFavourite(reflection) ? "star.fill" : "star")
+                            .foregroundStyle(journal.isFavourite(reflection) ? Paper.ochre : Paper.ink)
+                        Text(journal.isFavourite(reflection) ? "Kept" : "Keep this one")
+                    }
+                }
+                .buttonStyle(PaperButtonStyle(compact: true))
+                .accessibilityLabel(journal.isFavourite(reflection) ? "Remove from favourites" : "Keep this reflection as a favourite")
+            }
+            ReflectionView(reflection: reflection)
+            if saved {
+                HStack(spacing: 8) {
+                    StatusMark(kind: .done)
+                    Text("Saved to your journal.").font(Typeface.body(14))
+                }
+            } else {
+                HStack(alignment: .bottom, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("What will I set down today?").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                        TextField("One line, kept on this Mac", text: $note)
+                            .textFieldStyle(.plain)
+                            .font(Typeface.body(15))
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .background(Paper.linen)
+                            .overlay(RoundedRectangle(cornerRadius: 3).stroke(Paper.line, lineWidth: 1))
+                            .onSubmit(save)
+                    }
+                    Button("Save to journal", action: save)
+                        .buttonStyle(PaperButtonStyle())
+                        .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .frame(maxWidth: 620)
+            }
+        }
+        .padding(.top, 18)
+        .overlay(alignment: .top) { Hairrule() }
+    }
+
+    private func save() {
+        guard !note.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        journal.add(note: note, for: reflection)
+        saved = true
     }
 }

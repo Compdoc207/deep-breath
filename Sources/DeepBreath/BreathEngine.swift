@@ -67,7 +67,7 @@ struct BreathResult {
 }
 
 enum Stage: Equatable {
-    case home, preparing, preview, running, settling(Int), results
+    case home, preparing, preview, running, settling(Int), breathing, results
 }
 
 @MainActor
@@ -80,22 +80,30 @@ final class BreathEngine: ObservableObject {
     @Published var liveUsed: UInt64?
     /// The Stoic reflection for this breath: a new one each time, shown while memory recovers.
     @Published var reflection: Reflection?
+    /// When the guided breath began, if it is on for this breath.
+    @Published var breathStart: Date?
+    @Published var breathSkipped = false
 
     let monitor: MemoryMonitor
     let keepList: KeepList
     let settings: BreathSettings
     let stats: LifetimeStats
+    let history: MemoryHistory
+    let journal: Journal
 
-    init(monitor: MemoryMonitor, keepList: KeepList, settings: BreathSettings, stats: LifetimeStats) {
+    init(monitor: MemoryMonitor, keepList: KeepList, settings: BreathSettings, stats: LifetimeStats,
+         history: MemoryHistory, journal: Journal) {
         self.monitor = monitor
         self.keepList = keepList
         self.settings = settings
         self.stats = stats
+        self.history = history
+        self.journal = journal
     }
 
     var isBusy: Bool {
         switch stage {
-        case .preparing, .running, .settling: return true
+        case .preparing, .running, .settling, .breathing: return true
         default: return false
         }
     }
@@ -171,7 +179,9 @@ final class BreathEngine: ObservableObject {
         let practice = settings.practiceRun
         let before = MemoryReader.read()
 
-        reflection = settings.reflections ? Reflections.next() : nil
+        reflection = settings.reflections ? Reflections.next(journal: journal) : nil
+        breathSkipped = false
+        breathStart = settings.guidedBreath ? Date() : nil
         Chimes.shared.enabled = settings.chimes
         Chimes.shared.start()
         runItems = chosen.map { RunItem(id: $0.id, name: $0.name, footprint: $0.footprint, state: .pending) }
@@ -214,12 +224,22 @@ final class BreathEngine: ObservableObject {
             }
         }
 
+        // Finish the guided breath before the results.
+        if let start = breathStart {
+            while !breathSkipped && Date().timeIntervalSince(start) < BreathPattern.total {
+                if stage != .breathing { stage = .breathing }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+        }
+        breathStart = nil
+
         monitor.refresh()
         let after = MemoryReader.read()
         let finished = BreathResult(before: before, after: after, practice: practice,
                                     items: runItems, protectedNames: protectedNames)
         if !practice {
             stats.record(reclaimed: finished.freed, appsQuit: quitCount)
+            history.markBreath(freed: finished.freed)
         }
         result = finished
         liveUsed = nil
@@ -230,6 +250,10 @@ final class BreathEngine: ObservableObject {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             Chimes.shared.needsYou()
         }
+    }
+
+    func skipBreath() {
+        breathSkipped = true
     }
 
     func done() {

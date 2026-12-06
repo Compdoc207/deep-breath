@@ -45,9 +45,28 @@ Even with practice off, nothing quits until you press **Exhale**, and every quit
 
 ## A moment for you
 
-Each breath shows a Stoic reflection while the Mac recovers: Marcus Aurelius most often, with Seneca and
-Epictetus, from public-domain translations. A shuffled deck means none repeats until all have been shown.
-While memory settles, breathe with the logo, in as it fades and out as it returns. Turn it off in Rules.
+When you press Exhale, a **guided breath** starts alongside the clean: three rounds of breathe in for 4,
+hold for 4, breathe out for 6 (about 42 seconds). The tree in the logo fades as you breathe in and returns as
+you breathe out, with a very soft tone at each change so you can close your eyes. The results wait for you
+to finish, or press Skip.
+
+Each breath also shows a **Stoic reflection** (Marcus Aurelius most often, with Seneca and Epictetus, from
+public-domain translations). On the results you can **star** it and write **one line** in your journal.
+The **Journal** button shows the week's lines beside their reflections, and your favourites, which can come
+round more often.
+
+## Also in the app
+
+- **Memory today:** a timeline since midnight, one reading a minute, with each breath marked.
+- **Growing through the day:** apps that have grown by 1 GB or more since their lowest point today.
+- **Live Dock icon:** the Dock icon's ring follows the clean score, red to green.
+- **Shortcut:** Control Option B starts a breath from any app.
+- **Open at login:** in Rules. Works best once `Deep Breath.app` is in your Applications folder.
+- **Gentle reminders:** a small pop-up from the menu bar when pressure stays elevated (10 minutes by default)
+  or turns critical, at most every 2 hours, never while screen sharing or full screen. macOS gives apps no way
+  to read whether a Focus is on, so Focus is not checked.
+
+Everything is in Rules, and the journal and history are kept in `~/Library/Application Support/Deep Breath`.
 
 ## The logo
 

@@ -26,6 +26,14 @@ final class Chimes {
     func finish() { play([659.25, 783.99]) }
     /// A low single tone when something needs Kev.
     func needsYou() { play([196.0], level: 0.10) }
+    /// Very soft tones for the guided breath: rising for in, level for hold, falling for out.
+    func breathCue(_ phase: BreathPattern.Phase) {
+        switch phase {
+        case .inhale: play([392.0], level: 0.05)
+        case .hold: play([440.0], level: 0.035)
+        case .exhale: play([329.63], level: 0.05)
+        }
+    }
 
     func play(_ notes: [Double], gap: Double = 0.2, level: Float = 0.12) {
         guard enabled, !notes.isEmpty else { return }

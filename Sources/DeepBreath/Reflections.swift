@@ -3,7 +3,7 @@ import Foundation
 /// A Stoic reflection to steady yourself while the Mac recovers.
 /// Public-domain translations: Marcus Aurelius tr. George Long (1862), Seneca tr. Richard M. Gummere (1917–25),
 /// Epictetus tr. Thomas W. Higginson (1865) and George Long (1877).
-struct Reflection: Hashable {
+struct Reflection: Hashable, Codable {
     let text: String
     let author: String
     let source: String
@@ -77,8 +77,21 @@ enum Reflections {
     private static let deckKey = "reflections.deck.v1"
     private static let positionKey = "reflections.position.v1"
 
-    /// The next reflection from a shuffled deck, so none repeats until every one has been shown.
-    static func next() -> Reflection {
+    /// The next reflection. With favourites preferred, about one breath in three draws from them;
+    /// otherwise it comes from a shuffled deck, so none repeats until every one has been shown.
+    static func next(journal: Journal? = nil) -> Reflection {
+        if let journal, journal.preferFavourites, !journal.favourites.isEmpty, Int.random(in: 0..<3) == 0,
+           let pick = journal.favourites.randomElement() {
+            return pick
+        }
+        return nextFromDeck()
+    }
+
+    static var seenCount: Int {
+        min(all.count, UserDefaults.standard.integer(forKey: positionKey))
+    }
+
+    private static func nextFromDeck() -> Reflection {
         let d = UserDefaults.standard
         var deck = (d.array(forKey: deckKey) as? [Int]) ?? []
         var position = d.integer(forKey: positionKey)

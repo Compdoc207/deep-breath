@@ -4,19 +4,27 @@ import AppKit
 /// The menu bar icon: a small copy of the logo whose ring shows the clean score, red to green.
 struct MenuBarLabel: View {
     @ObservedObject var monitor: MemoryMonitor
+    let engine: BreathEngine
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let s = monitor.snapshot
         let score = CleanScore.memory(s)
         Image(nsImage: LogoIcon.image(fraction: score / 100, colour: TreeColour.nsColor(score)))
             .accessibilityLabel("Deep Breath, \(Fmt.gb(s.used)) GB used")
+            // The shortcut and the reminder pop-up start a breath from here, as the menu bar is always present.
+            .onReceive(NotificationCenter.default.publisher(for: .deepBreathStart)) { _ in
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+                Task { await engine.inhale() }
+            }
     }
 }
 
 enum LogoIcon {
     static func image(fraction: Double, colour: NSColor) -> NSImage {
         let size = NSSize(width: 17, height: 19)
-        let tree = Logo.tree.map { tinted($0, colour) }
+        let tree = Logo.tree.map { Logo.tinted($0, colour) }
         let image = NSImage(size: size, flipped: true) { rect in
             guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
             ctx.addPath(LogoGeometry.ring(in: rect, fraction: 1))
@@ -32,19 +40,12 @@ enum LogoIcon {
         return image
     }
 
-    private static func tinted(_ image: NSImage, _ colour: NSColor) -> NSImage {
-        NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
-            colour.set()
-            rect.fill(using: .sourceIn)
-            return true
-        }
-    }
 }
 
 struct MenuBarView: View {
     @EnvironmentObject private var monitor: MemoryMonitor
     @EnvironmentObject private var engine: BreathEngine
+    @EnvironmentObject private var settings: BreathSettings
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -71,6 +72,13 @@ struct MenuBarView: View {
                     .buttonStyle(PaperButtonStyle())
             }
             Hairrule()
+            if settings.shortcut {
+                HStack {
+                    Text("Shortcut").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                    Spacer()
+                    Text(HotKey.label).font(Typeface.mono(13))
+                }
+            }
             Button("Quit Deep Breath") { NSApp.terminate(nil) }
                 .buttonStyle(.plain)
                 .font(Typeface.body(13))

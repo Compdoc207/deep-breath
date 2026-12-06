@@ -10,6 +10,18 @@ final class BreathSettings: ObservableObject {
     @Published var chimes: Bool { didSet { d.set(chimes, forKey: "chimes") } }
     /// A Stoic reflection on screen while the Mac recovers.
     @Published var reflections: Bool { didSet { d.set(reflections, forKey: "reflections") } }
+    /// Three rounds of breathe in 4, hold 4, breathe out 6, alongside the clean.
+    @Published var guidedBreath: Bool { didSet { d.set(guidedBreath, forKey: "guidedBreath") } }
+    /// Soft tones at each change of the guided breath, so eyes can close.
+    @Published var breathTones: Bool { didSet { d.set(breathTones, forKey: "breathTones") } }
+    @Published var liveDockIcon: Bool { didSet { d.set(liveDockIcon, forKey: "liveDockIcon") } }
+    @Published var shortcut: Bool { didSet { d.set(shortcut, forKey: "shortcut") } }
+    @Published var reminders: Bool { didSet { d.set(reminders, forKey: "reminders") } }
+    @Published var reminderAfterMinutes: Int { didSet { d.set(reminderAfterMinutes, forKey: "reminderAfterMinutes") } }
+    @Published var reminderSpacingHours: Int { didSet { d.set(reminderSpacingHours, forKey: "reminderSpacingHours") } }
+
+    static let reminderMinuteChoices = [5, 10, 20, 30]
+    static let reminderSpacingChoices = [1, 2, 4]
 
     static let idleChoices = [15, 30, 60, 120, 240, 480]
 
@@ -19,6 +31,13 @@ final class BreathSettings: ObservableObject {
         practiceRun = store.object(forKey: "practiceRun") as? Bool ?? true
         chimes = store.object(forKey: "chimes") as? Bool ?? true
         reflections = store.object(forKey: "reflections") as? Bool ?? true
+        guidedBreath = store.object(forKey: "guidedBreath") as? Bool ?? true
+        breathTones = store.object(forKey: "breathTones") as? Bool ?? true
+        liveDockIcon = store.object(forKey: "liveDockIcon") as? Bool ?? true
+        shortcut = store.object(forKey: "shortcut") as? Bool ?? true
+        reminders = store.object(forKey: "reminders") as? Bool ?? true
+        reminderAfterMinutes = store.object(forKey: "reminderAfterMinutes") as? Int ?? 10
+        reminderSpacingHours = store.object(forKey: "reminderSpacingHours") as? Int ?? 2
     }
 }
 
