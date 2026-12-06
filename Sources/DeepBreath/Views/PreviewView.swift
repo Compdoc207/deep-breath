@@ -24,6 +24,8 @@ struct PreviewView: View {
                         }
                     }
 
+                    TabsPreviewSection()
+
                     group(.idle,
                           title: "Idle apps to quit",
                           note: "Not in front for \(Fmt.idleLabel(minutes: settings.idleMinutes)) or longer. Ticked.")
@@ -59,7 +61,9 @@ struct PreviewView: View {
     private var summary: String {
         let chosen = engine.candidates.filter { $0.selected && $0.group != .protected }
         let bytes = chosen.reduce(UInt64(0)) { $0 + $1.footprint }
-        return "\(chosen.count) to quit · \(Fmt.gbLabel(bytes))"
+        let tabCount = engine.tabCandidates.filter(\.selected).count
+        let tabs = tabCount > 0 ? "\(tabCount) tab\(tabCount == 1 ? "" : "s") · " : ""
+        return "\(tabs)\(chosen.count) app\(chosen.count == 1 ? "" : "s") to quit · \(Fmt.gbLabel(bytes))"
     }
 
     @ViewBuilder
@@ -159,5 +163,92 @@ struct AppIcon: View {
             }
         }
         .frame(width: 20, height: 20)
+    }
+}
+
+/// Stale tabs by browser: tick a whole browser or open it to untick single tabs.
+struct TabsPreviewSection: View {
+    @EnvironmentObject private var engine: BreathEngine
+    @EnvironmentObject private var tabs: BrowserTabs
+    @State private var open: Set<String> = []
+
+    var body: some View {
+        let browsers = Browser.allCases.filter { b in engine.tabCandidates.contains { $0.browser == b } }
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Stale tabs").font(Typeface.heading(19)).tracking(-0.2)
+            if tabs.connected.isEmpty {
+                Text("Tab cleanup is not set up yet. Set it up in Rules, and stale tabs in Chrome and Edge will show here.")
+                    .font(Typeface.body(13)).foregroundStyle(Paper.stone).padding(.top, 2)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if browsers.isEmpty {
+                Text("No tabs have gone \(tabs.staleHours) hours without a look. Nothing to close.")
+                    .font(Typeface.body(13)).foregroundStyle(Paper.stone).padding(.top, 2)
+            } else {
+                Text("Not looked at for \(tabs.staleHours) hours or more. Pinned tabs, tabs playing sound and kept sites stay open. Ticked.")
+                    .font(Typeface.body(13)).foregroundStyle(Paper.stone).padding(.top, 2)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 0) {
+                    ForEach(browsers) { browser in
+                        browserRow(browser)
+                        if open.contains(browser.rawValue) {
+                            ForEach(engine.tabCandidates.indices.filter { engine.tabCandidates[$0].browser == browser }, id: \.self) { i in
+                                Hairrule()
+                                TabRow(candidate: $engine.tabCandidates[i])
+                            }
+                        }
+                        if browser != browsers.last { Hairrule() }
+                    }
+                }
+                .hairlinePanel()
+                .padding(.top, 10)
+            }
+        }
+    }
+
+    private func browserRow(_ browser: Browser) -> some View {
+        let all = engine.tabCandidates.filter { $0.browser == browser }
+        let chosen = all.filter(\.selected).count
+        let allOn = Binding<Bool>(
+            get: { chosen == all.count && !all.isEmpty },
+            set: { on in
+                for i in engine.tabCandidates.indices where engine.tabCandidates[i].browser == browser {
+                    engine.tabCandidates[i].selected = on
+                }
+            })
+        return HStack(spacing: 10) {
+            PaperCheckbox(isOn: allOn)
+            Text(browser.name).font(Typeface.body(14, weight: .semibold))
+            Text("\(chosen) of \(all.count) stale tabs").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+            Spacer()
+            Button(open.contains(browser.rawValue) ? "Hide tabs" : "Show tabs") {
+                if open.contains(browser.rawValue) { open.remove(browser.rawValue) } else { open.insert(browser.rawValue) }
+            }
+            .buttonStyle(PaperButtonStyle(compact: true))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+    }
+}
+
+struct TabRow: View {
+    @Binding var candidate: TabCandidate
+
+    var body: some View {
+        HStack(spacing: 10) {
+            PaperCheckbox(isOn: $candidate.selected)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(candidate.tab.title.isEmpty ? candidate.tab.host : candidate.tab.title)
+                    .font(Typeface.body(13)).lineLimit(1)
+                Text(candidate.tab.host).font(Typeface.body(12)).foregroundStyle(Paper.stone).lineLimit(1)
+            }
+            Spacer()
+            Text("seen \(Fmt.duration(since: candidate.tab.lastSeenDate)) ago")
+                .font(Typeface.mono(12)).foregroundStyle(Paper.stone)
+        }
+        .padding(.leading, 38)
+        .padding(.trailing, 14)
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+        .onTapGesture { candidate.selected.toggle() }
     }
 }

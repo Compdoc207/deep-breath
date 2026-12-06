@@ -54,7 +54,9 @@ struct RunningView: View {
                                 StatusMark(kind: mark(item.state))
                                 Text(label(item)).font(Typeface.body(14))
                                 Spacer()
-                                Text(Fmt.gbLabel(item.footprint)).font(Typeface.mono(13)).foregroundStyle(Paper.stone)
+                                if !item.isTabs {
+                                    Text(Fmt.gbLabel(item.footprint)).font(Typeface.mono(13)).foregroundStyle(Paper.stone)
+                                }
                             }
                         }
                     }
@@ -97,6 +99,14 @@ struct RunningView: View {
     }
 
     private func label(_ item: RunItem) -> String {
+        if item.isTabs {
+            switch item.state {
+            case .pending: return "\(item.name): \(item.detail)"
+            case .quitting: return "Closing stale tabs in \(item.name)"
+            case .waiting: return "\(item.name) \(item.detail)"
+            default: return "\(item.name): \(item.detail)"
+            }
+        }
         switch item.state {
         case .pending: return item.name
         case .quitting: return "Quitting \(item.name)"
@@ -136,6 +146,13 @@ struct ResultsView: View {
                                         before: Fmt.gbLabel(r.before.swap),
                                         after: Fmt.gbLabel(r.after.swap),
                                         change: delta(r.before.swap, r.after.swap, unit: "down"))
+                            if let tb = r.tabsBefore, let ta = r.tabsAfter {
+                                BeforeAfter(label: "Browser tabs",
+                                            before: "\(tb)",
+                                            after: "\(ta)",
+                                            change: ta < tb ? "down \(tb - ta)" : "unchanged",
+                                            good: ta < tb)
+                            }
                             BeforeAfter(label: "Running apps",
                                         before: "\(r.before.runningApps)",
                                         after: "\(r.after.runningApps)",

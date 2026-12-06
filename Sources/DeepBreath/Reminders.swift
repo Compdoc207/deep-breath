@@ -49,12 +49,14 @@ final class ReminderCenter {
     private let settings: BreathSettings
     private let journal: Journal
     private let engine: BreathEngine
+    private let tabs: BrowserTabs
     private var elevatedSince: Date?
     private var timer: Timer?
     private var panel: NSPanel?
     private let d = UserDefaults.standard
 
-    init(monitor: MemoryMonitor, settings: BreathSettings, journal: Journal, engine: BreathEngine) {
+    init(monitor: MemoryMonitor, settings: BreathSettings, journal: Journal, engine: BreathEngine, tabs: BrowserTabs) {
+        self.tabs = tabs
         self.monitor = monitor
         self.settings = settings
         self.journal = journal
@@ -81,11 +83,13 @@ final class ReminderCenter {
         } else {
             elevatedSince = nil
         }
-        guard settings.reminders, panel == nil, !engine.isBusy, engine.stage == .home,
-              let since = elevatedSince else { return }
+        guard settings.reminders, panel == nil, !engine.isBusy, engine.stage == .home else { return }
         let critical = s.pressure == .critical
-        let minutes = Int(now.timeIntervalSince(since) / 60)
-        guard critical || minutes >= settings.reminderAfterMinutes else { return }
+        let minutes = elevatedSince.map { Int(now.timeIntervalSince($0) / 60) } ?? 0
+        let pressureTrip = critical || (elevatedSince != nil && minutes >= settings.reminderAfterMinutes)
+        // Too many tabs or windows also trips it: more than 150 tabs or 15 windows.
+        let tabTrip = tabs.totalTabs > 150 || tabs.totalWindows > 15
+        guard pressureTrip || tabTrip else { return }
         if let until = date("reminder.silencedUntil"), now < until { return }
         if let until = date("reminder.snoozedUntil"), now < until { return }
         if let last = date("reminder.lastShown") {
@@ -94,9 +98,17 @@ final class ReminderCenter {
         }
         guard !Quiet.now() else { return }
 
-        let why = critical
-            ? "Memory pressure is critical, with \(Fmt.gbLabel(s.swap)) of swap in use."
-            : "Memory pressure has been elevated for \(minutes) minutes, with \(Fmt.gbLabel(s.swap)) of swap in use."
+        var why: String
+        if critical {
+            why = "Memory pressure is critical, with \(Fmt.gbLabel(s.swap)) of swap in use."
+        } else if pressureTrip {
+            why = "Memory pressure has been elevated for \(minutes) minutes, with \(Fmt.gbLabel(s.swap)) of swap in use."
+        } else {
+            why = "Memory is fine, but clutter is building."
+        }
+        if tabTrip {
+            why += " \(tabs.totalTabs) tabs are open in \(tabs.totalWindows) windows."
+        }
         show(why: why, score: CleanScore.memory(s))
     }
 

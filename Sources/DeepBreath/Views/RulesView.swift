@@ -3,6 +3,10 @@ import SwiftUI
 struct RulesView: View {
     @EnvironmentObject private var keepList: KeepList
     @EnvironmentObject private var settings: BreathSettings
+    @EnvironmentObject private var tabs: BrowserTabs
+    @State private var setupMessage: String?
+    @State private var setupShown: Browser?
+    @State private var newSite = ""
     @Environment(\.dismiss) private var dismiss
     @State private var newTerm = ""
     @State private var loginOn = LoginItem.isOn
@@ -50,6 +54,71 @@ struct RulesView: View {
                             .labelsHidden()
                             .frame(width: 140)
                             Text("without being in front").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Browser tabs").font(Typeface.heading(19))
+                        Text("A small companion extension tells Deep Breath when each tab was last looked at. Nothing leaves this Mac.")
+                            .font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(spacing: 0) {
+                            ForEach(Browser.allCases.filter(\.isInstalledOnMac)) { b in
+                                HStack(spacing: 10) {
+                                    Text(b.name).font(Typeface.body(14, weight: .semibold))
+                                    if tabs.isConnected(b) {
+                                        StatusMark(kind: .done)
+                                        Text("Connected, \(tabs.snapshots[b]?.tabs.count ?? 0) tabs").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                    } else {
+                                        Text(BrowserSetup.isSetUp(b) ? "Waiting for the extension" : "Not set up")
+                                            .font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                    }
+                                    Spacer()
+                                    Button(BrowserSetup.isSetUp(b) ? "Set up again" : "Set up") {
+                                        setupMessage = BrowserSetup.setUp(b)
+                                        setupShown = b
+                                    }
+                                    .buttonStyle(PaperButtonStyle(compact: true))
+                                }
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                Hairrule()
+                            }
+                        }
+                        .hairlinePanel()
+                        if let b = setupShown {
+                            if let setupMessage {
+                                Text(setupMessage).font(Typeface.body(13)).foregroundStyle(Paper.terra)
+                            } else {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("Finish in \(b.name), on the extensions page that just opened:").font(Typeface.body(13, weight: .semibold))
+                                    Text("1. Turn on Developer mode.").font(Typeface.body(13))
+                                    Text("2. Click Load unpacked, and choose the Browser Extension folder Finder just showed.").font(Typeface.body(13))
+                                    Text("3. Do this once in each \(b.name) profile you use. The status here turns to Connected within a minute.").font(Typeface.body(13))
+                                }
+                                .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        HStack(spacing: 10) {
+                            Text("Close tabs not looked at for").font(Typeface.body(14))
+                            Picker("", selection: $tabs.staleHours) {
+                                ForEach(BrowserTabs.staleChoices, id: \.self) { h in Text("\(h) hours").tag(h) }
+                            }
+                            .labelsHidden().frame(width: 110)
+                        }
+                        Text("Tabs on these sites never close").font(Typeface.body(14))
+                        WrapList(items: tabs.keepSites) { site in
+                            tabs.keepSites.removeAll { $0 == site }
+                        }
+                        HStack(spacing: 8) {
+                            TextField("Site, such as claude.ai", text: $newSite)
+                                .textFieldStyle(.plain).font(Typeface.body(14))
+                                .padding(.horizontal, 10).frame(height: 30)
+                                .background(Paper.linen)
+                                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Paper.line, lineWidth: 1))
+                                .onSubmit(addSite)
+                            Button("Add", action: addSite).buttonStyle(PaperButtonStyle(compact: true))
+                                .disabled(newSite.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
 
@@ -136,12 +205,19 @@ struct RulesView: View {
                 .padding(28)
             }
         }
-        .frame(width: 640, height: 760)
+        .frame(width: 660, height: 780)
         .onChange(of: loginOn) { _, on in
             loginMessage = LoginItem.set(on)
         }
         .background(Paper.bg)
         .preferredColorScheme(.light)
+    }
+
+    private func addSite() {
+        var s = newSite.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let host = URL(string: s)?.host { s = host }
+        if !s.isEmpty && !tabs.keepSites.contains(s) { tabs.keepSites.append(s) }
+        newSite = ""
     }
 
     private func add() {
@@ -157,6 +233,59 @@ struct RulesView: View {
                 Text(note).font(Typeface.body(13)).foregroundStyle(Paper.stone)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+}
+
+/// Small hairline chips with a remove button, wrapping across lines.
+struct WrapList: View {
+    var items: [String]
+    var onRemove: (String) -> Void
+
+    var body: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(items, id: \.self) { item in
+                HStack(spacing: 6) {
+                    Text(item).font(Typeface.body(13))
+                    Button { onRemove(item) } label: {
+                        Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Paper.stone)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove \(item)")
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Paper.linen)
+                .overlay(RoundedRectangle(cornerRadius: 2).stroke(Paper.line, lineWidth: 1))
+            }
+        }
+    }
+}
+
+/// Lays children out left to right, wrapping onto new lines.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 600
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        for v in subviews {
+            let size = v.sizeThatFits(.unspecified)
+            if x + size.width > width, x > 0 { x = 0; y += rowHeight + spacing; rowHeight = 0 }
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: width, height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowHeight: CGFloat = 0
+        for v in subviews {
+            let size = v.sizeThatFits(.unspecified)
+            if x + size.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += rowHeight + spacing; rowHeight = 0 }
+            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
         }
     }
 }

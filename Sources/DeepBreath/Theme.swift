@@ -287,6 +287,7 @@ enum Fmt {
         let mins = max(0, Int(now.timeIntervalSince(date) / 60))
         if mins < 1 { return "under a minute" }
         if mins < 60 { return "\(mins) min" }
+        if mins >= 48 * 60 { return "\(mins / 1440) days" }
         let h = mins / 60, m = mins % 60
         return m == 0 ? "\(h) h" : "\(h) h \(m) min"
     }

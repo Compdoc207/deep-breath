@@ -16,12 +16,22 @@ struct AppCandidate: Identifiable {
     let app: NSRunningApplication
 }
 
+struct TabCandidate: Identifiable {
+    let browser: Browser
+    let tab: TabInfo
+    var selected: Bool
+    var id: String { "\(browser.rawValue)-\(tab.id)" }
+}
+
 struct RunItem: Identifiable {
     enum State { case pending, quitting, quit, practice, waiting }
     let id: pid_t
     let name: String
     let footprint: UInt64
     var state: State
+    /// A browser's stale tabs rather than an app.
+    var isTabs = false
+    var detail = ""
 }
 
 struct BreathResult {
@@ -30,15 +40,21 @@ struct BreathResult {
     let practice: Bool
     let items: [RunItem]
     let protectedNames: [String]
+    var tabsBefore: Int? = nil
+    var tabsAfter: Int? = nil
+    var windowsBefore: Int? = nil
+    var windowsAfter: Int? = nil
+    var tabLines: [(text: String, needsYou: Bool)] = []
 
-    var quit: [RunItem] { items.filter { $0.state == .quit } }
-    var waiting: [RunItem] { items.filter { $0.state == .waiting } }
-    var wouldQuit: [RunItem] { items.filter { $0.state == .practice } }
+    private var apps: [RunItem] { items.filter { !$0.isTabs } }
+    var quit: [RunItem] { apps.filter { $0.state == .quit } }
+    var waiting: [RunItem] { apps.filter { $0.state == .waiting } }
+    var wouldQuit: [RunItem] { apps.filter { $0.state == .practice } }
     var freed: UInt64 { before.used > after.used ? before.used - after.used : 0 }
 
     /// Plain results: what was done, not what might happen.
     var whatIDid: [(text: String, needsYou: Bool)] {
-        var lines: [(text: String, needsYou: Bool)] = []
+        var lines: [(text: String, needsYou: Bool)] = tabLines
         func names(_ list: [RunItem]) -> String { list.map(\.name).joined(separator: ", ") }
         func total(_ list: [RunItem]) -> String { Fmt.gbLabel(list.reduce(0) { $0 + $1.footprint }) }
 
@@ -74,6 +90,7 @@ enum Stage: Equatable {
 final class BreathEngine: ObservableObject {
     @Published var stage: Stage = .home
     @Published var candidates: [AppCandidate] = []
+    @Published var tabCandidates: [TabCandidate] = []
     @Published var runItems: [RunItem] = []
     @Published var result: BreathResult?
     /// During a run the gauge shows this, easing down as apps close.
@@ -90,9 +107,11 @@ final class BreathEngine: ObservableObject {
     let stats: LifetimeStats
     let history: MemoryHistory
     let journal: Journal
+    let tabs: BrowserTabs
 
     init(monitor: MemoryMonitor, keepList: KeepList, settings: BreathSettings, stats: LifetimeStats,
-         history: MemoryHistory, journal: Journal) {
+         history: MemoryHistory, journal: Journal, tabs: BrowserTabs) {
+        self.tabs = tabs
         self.monitor = monitor
         self.keepList = keepList
         self.settings = settings
@@ -114,6 +133,11 @@ final class BreathEngine: ObservableObject {
         guard !isBusy else { return }
         stage = .preparing
         result = nil
+
+        tabs.refresh()
+        tabCandidates = tabs.connected.flatMap { browser in
+            tabs.staleTabs(browser).map { TabCandidate(browser: browser, tab: $0, selected: true) }
+        }
 
         let myPid = ProcessInfo.processInfo.processIdentifier
         let apps = NSWorkspace.shared.runningApplications.filter {
@@ -167,6 +191,7 @@ final class BreathEngine: ObservableObject {
     func cancel() {
         guard !isBusy else { return }
         candidates = []
+        tabCandidates = []
         stage = .home
     }
 
@@ -178,18 +203,79 @@ final class BreathEngine: ObservableObject {
         let protectedNames = candidates.filter { $0.group == .protected }.map(\.name)
         let practice = settings.practiceRun
         let before = MemoryReader.read()
+        let hadTabs = !tabs.connected.isEmpty
+        let tabsBefore = hadTabs ? tabs.totalTabs : nil
+        let windowsBefore = hadTabs ? tabs.totalWindows : nil
+
+        // Stale tabs first, one job per browser; then idle apps.
+        var tabJobs: [(Browser, [Int])] = []
+        for browser in Browser.allCases {
+            let ids = tabCandidates.filter { $0.selected && $0.browser == browser }.map(\.tab.id)
+            if !ids.isEmpty { tabJobs.append((browser, ids)) }
+        }
 
         reflection = settings.reflections ? Reflections.next(journal: journal) : nil
         breathSkipped = false
         breathStart = settings.guidedBreath ? Date() : nil
         Chimes.shared.enabled = settings.chimes
         Chimes.shared.start()
-        runItems = chosen.map { RunItem(id: $0.id, name: $0.name, footprint: $0.footprint, state: .pending) }
+        var items: [RunItem] = []
+        for (i, job) in tabJobs.enumerated() {
+            let count = job.1.count
+            items.append(RunItem(id: pid_t(-(i + 1)), name: job.0.name, footprint: 0, state: .pending,
+                                 isTabs: true, detail: "\(count) stale tab\(count == 1 ? "" : "s")"))
+        }
+        for c in chosen {
+            items.append(RunItem(id: c.id, name: c.name, footprint: c.footprint, state: .pending))
+        }
+        runItems = items
         liveUsed = before.used
         stage = .running
 
+        var tabLines: [(text: String, needsYou: Bool)] = []
+        var closedTabs = 0, closedWindows = 0
+        var closedPerBrowser: [String] = []
+        for (i, job) in tabJobs.enumerated() {
+            let (browser, ids) = job
+            runItems[i].state = .quitting
+            if practice {
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                runItems[i].state = .practice
+                runItems[i].detail = "Would close \(ids.count) tab\(ids.count == 1 ? "" : "s")"
+                closedPerBrowser.append("\(ids.count) in \(browser.name)")
+                closedTabs += ids.count
+                continue
+            }
+            if let r = await tabs.close(browser, tabIds: ids) {
+                runItems[i].state = .quit
+                runItems[i].detail = "Closed \(r.tabs) tab\(r.tabs == 1 ? "" : "s")" + (r.windows > 0 ? " in \(r.windows) window\(r.windows == 1 ? "" : "s")" : "")
+                closedTabs += r.tabs
+                closedWindows += r.windows
+                closedPerBrowser.append("\(r.tabs) in \(browser.name)")
+                liveUsed = MemoryReader.usedBytes()
+            } else {
+                runItems[i].state = .waiting
+                runItems[i].detail = "did not answer, so its tabs stayed open"
+                tabLines.append(("\(browser.name) did not answer, so its tabs stayed open. Check the extension is on.", true))
+            }
+        }
+        if !tabJobs.isEmpty {
+            let breakdown = closedPerBrowser.count > 1 ? ": " + closedPerBrowser.joined(separator: ", ") : " in " + tabJobs[0].0.name
+            if practice {
+                tabLines.insert(("Would have closed \(closedTabs) stale tab\(closedTabs == 1 ? "" : "s")\(breakdown)", false), at: 0)
+            } else if closedTabs > 0 {
+                let win = closedWindows > 0 ? " and \(closedWindows) empty window\(closedWindows == 1 ? "" : "s")" : ""
+                tabLines.insert(("Closed \(closedTabs) stale tab\(closedTabs == 1 ? "" : "s")\(win)\(breakdown)", false), at: 0)
+                tabLines.append(("Command-Shift-T in the browser reopens a tab closed by mistake", false))
+            }
+        } else if !hadTabs && Browser.allCases.contains(where: { $0.isInstalledOnMac }) {
+            tabLines.append(("Tab cleanup is not set up yet. Set it up in Rules to close stale tabs too.", false))
+        }
+
         var quitCount = 0
-        for (i, candidate) in chosen.enumerated() {
+        let offset = tabJobs.count
+        for (j, candidate) in chosen.enumerated() {
+            let i = offset + j
             runItems[i].state = .quitting
             if practice {
                 try? await Task.sleep(nanoseconds: 450_000_000)
@@ -214,9 +300,10 @@ final class BreathEngine: ObservableObject {
                 runItems[i].state = .waiting
             }
         }
+        let freedSomething = quitCount > 0 || (!practice && closedTabs > 0)
 
         // Let memory settle before measuring again.
-        if quitCount > 0 {
+        if freedSomething {
             for s in stride(from: 10, to: 0, by: -1) {
                 stage = .settling(s)
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -235,10 +322,16 @@ final class BreathEngine: ObservableObject {
 
         monitor.refresh()
         let after = MemoryReader.read()
-        let finished = BreathResult(before: before, after: after, practice: practice,
+        tabs.refresh()
+        var finished = BreathResult(before: before, after: after, practice: practice,
                                     items: runItems, protectedNames: protectedNames)
+        finished.tabsBefore = tabsBefore
+        finished.windowsBefore = windowsBefore
+        finished.tabsAfter = hadTabs ? (practice ? tabsBefore : tabs.totalTabs) : nil
+        finished.windowsAfter = hadTabs ? (practice ? windowsBefore : tabs.totalWindows) : nil
+        finished.tabLines = tabLines
         if !practice {
-            stats.record(reclaimed: finished.freed, appsQuit: quitCount)
+            stats.record(reclaimed: finished.freed, appsQuit: quitCount, tabsClosed: closedTabs)
             history.markBreath(freed: finished.freed)
         }
         result = finished
@@ -259,6 +352,7 @@ final class BreathEngine: ObservableObject {
     func done() {
         reflection = nil
         candidates = []
+        tabCandidates = []
         runItems = []
         stage = .home
     }

@@ -47,15 +47,19 @@ final class LifetimeStats: ObservableObject {
     @Published private(set) var breaths: Int
     @Published private(set) var reclaimedBytes: UInt64
     @Published private(set) var appsQuit: Int
+    @Published private(set) var tabsClosed: Int
 
     init() {
         let store = UserDefaults.standard
         breaths = store.integer(forKey: "life.breaths")
         reclaimedBytes = UInt64(max(0, store.double(forKey: "life.reclaimed")))
         appsQuit = store.integer(forKey: "life.appsQuit")
+        tabsClosed = store.integer(forKey: "life.tabsClosed")
     }
 
-    func record(reclaimed: UInt64, appsQuit quit: Int) {
+    func record(reclaimed: UInt64, appsQuit quit: Int, tabsClosed tabs: Int = 0) {
+        tabsClosed += tabs
+        d.set(tabsClosed, forKey: "life.tabsClosed")
         breaths += 1
         reclaimedBytes += reclaimed
         appsQuit += quit

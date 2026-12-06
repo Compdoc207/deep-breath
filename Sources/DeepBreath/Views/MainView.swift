@@ -8,6 +8,7 @@ struct MainView: View {
     @EnvironmentObject private var keepList: KeepList
     @EnvironmentObject private var settings: BreathSettings
     @EnvironmentObject private var journal: Journal
+    @EnvironmentObject private var tabs: BrowserTabs
     @State private var showRules = false
     @State private var showJournal = false
 
@@ -32,7 +33,7 @@ struct MainView: View {
         .preferredColorScheme(.light)
         .tint(Paper.moss)
         .sheet(isPresented: $showRules) {
-            RulesView().environmentObject(keepList).environmentObject(settings)
+            RulesView().environmentObject(keepList).environmentObject(settings).environmentObject(tabs)
         }
         .sheet(isPresented: $showJournal) {
             JournalView().environmentObject(journal)
@@ -84,6 +85,7 @@ struct HomeView: View {
     @EnvironmentObject private var keepList: KeepList
     @EnvironmentObject private var stats: LifetimeStats
     @EnvironmentObject private var journal: Journal
+    @EnvironmentObject private var tabs: BrowserTabs
 
     var body: some View {
         let s = monitor.snapshot
@@ -123,6 +125,12 @@ struct HomeView: View {
                             StatCell("Running apps", detail: "\(protectedRunning) protected by the keep list") {
                                 BigNumber(text: "\(s.runningApps)")
                             }
+                            StatCell("Browser tabs", detail: tabsDetail) {
+                                BigNumber(text: tabs.connected.isEmpty ? "–" : "\(tabs.totalTabs)")
+                            }
+                            StatCell("Stale tabs", detail: "not looked at for \(tabs.staleHours) hours") {
+                                BigNumber(text: tabs.connected.isEmpty ? "–" : "\(staleCount)")
+                            }
                         }
                         MemoryTimelineView(totalGB: Double(s.total) / Fmt.gib)
                         GrowingAppsView()
@@ -156,12 +164,23 @@ struct HomeView: View {
                 lifetime("Breaths", "\(stats.breaths)")
                 lifetime("Reclaimed", Fmt.gbLabel(stats.reclaimedBytes))
                 lifetime("Apps quit", "\(stats.appsQuit)")
+                lifetime("Tabs closed", "\(stats.tabsClosed)")
                 lifetime("Reflections kept", "\(journal.favourites.count)")
                 Spacer()
             }
             .padding(.horizontal, 32)
             .padding(.vertical, 12)
         }
+    }
+
+    private var tabsDetail: String {
+        if tabs.connected.isEmpty { return "Set up tab cleanup in Rules" }
+        let per = tabs.connected.map { "\(tabs.snapshots[$0]?.tabs.count ?? 0) in \($0.name)" }.joined(separator: ", ")
+        return "\(per), \(tabs.totalWindows) windows"
+    }
+
+    private var staleCount: Int {
+        tabs.connected.reduce(0) { $0 + tabs.staleTabs($1).count }
     }
 
     private var protectedRunning: Int {

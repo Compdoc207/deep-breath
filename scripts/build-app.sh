@@ -19,6 +19,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/DeepBreath" "$APP/Contents/MacOS/DeepBreath"
 cp -R "$ROOT/Resources/Fonts" "$APP/Contents/Resources/"
+cp -R "$ROOT/Resources/BrowserExtension" "$APP/Contents/Resources/"
 
 ICON_KEY=""
 for f in logo.png logo-tree.png AppIcon.png; do

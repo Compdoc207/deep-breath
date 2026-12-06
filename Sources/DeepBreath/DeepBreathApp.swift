@@ -2,7 +2,17 @@ import SwiftUI
 import AppKit
 import Combine
 
+/// Chrome and Edge start this same executable as the tab helper; otherwise it is the app.
 @main
+enum Entry {
+    static func main() {
+        if NativeHost.shouldRun(CommandLine.arguments) {
+            NativeHost.run()
+        }
+        DeepBreathApp.main()
+    }
+}
+
 struct DeepBreathApp: App {
     @StateObject private var model = AppModel()
 
@@ -21,6 +31,7 @@ struct DeepBreathApp: App {
                 .environmentObject(model.history)
                 .environmentObject(model.growth)
                 .environmentObject(model.journal)
+                .environmentObject(model.tabs)
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1040, height: 820)
@@ -46,6 +57,7 @@ final class AppModel: ObservableObject {
     let history: MemoryHistory
     let growth: GrowthWatcher
     let journal: Journal
+    let tabs: BrowserTabs
     let engine: BreathEngine
     let reminders: ReminderCenter
     let dock = DockIconController()
@@ -58,8 +70,9 @@ final class AppModel: ObservableObject {
         let stats = LifetimeStats()
         let history = MemoryHistory()
         let journal = Journal()
+        let tabs = BrowserTabs()
         let engine = BreathEngine(monitor: monitor, keepList: keepList, settings: settings, stats: stats,
-                                  history: history, journal: journal)
+                                  history: history, journal: journal, tabs: tabs)
         self.monitor = monitor
         self.keepList = keepList
         self.settings = settings
@@ -67,8 +80,10 @@ final class AppModel: ObservableObject {
         self.history = history
         self.growth = GrowthWatcher()
         self.journal = journal
+        self.tabs = tabs
         self.engine = engine
-        self.reminders = ReminderCenter(monitor: monitor, settings: settings, journal: journal, engine: engine)
+        self.reminders = ReminderCenter(monitor: monitor, settings: settings, journal: journal, engine: engine, tabs: tabs)
+        BrowserSetup.refreshManifests()
 
         ActivityTracker.shared.start()
         Chimes.shared.enabled = settings.chimes

@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Deep Breath Tabs",
+  "version": "1.0.0",
+  "description": "Tells the Deep Breath app when each tab was last looked at, so stale tabs can close. Nothing leaves this Mac.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn2Wmt8F9ZfHgYoP5ylKCaq9Tx4KLrIJqzQZn6V8WvEZuHTZXlWM/gT8kD5DIVRRZkjZuzBpbKeoaaTG8B7jTZhCEvZ6R09lN9HfceqOXdU1gvCpsT9xw1iMbzPiqk33luyX6vRiNI9yTVRQOdQlS2IQBjLR3SJqNhPJuMc+d4VQ9NoP8wcyDemMVsgkUsaCe/MuZ7v7aLQBqaUyaK1NGBEkYJ6/xDsZQaFHOD/X3b6+G/pnvSC7mJQmG8441Z+njDyTUEyodefUTxQIlzKChxSDmksRM/+I5bCpC486rrfgEtIacMtQ4jg3WvjuddM/7HVP/fszgyKuYbLXchGFS3wIDAQAB",
+  "permissions": ["tabs", "storage", "alarms", "nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "icons": { "128": "icon128.png" }
+}
