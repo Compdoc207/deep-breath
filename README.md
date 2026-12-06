@@ -1,0 +1,62 @@
+# Deep Breath
+
+A native SwiftUI Mac app that gives memory back without a reboot. It lives in the menu bar and
+has a main window, both in the Tactile Scandinavian Paper look.
+
+This is **phase 1: Breathe, apps only** from the spec: the live memory gauge, the memory pressure scale,
+the never-close keep list, quitting idle apps with a normal Quit, before and after results, and chimes.
+
+## Get it onto the Mac
+
+You need Xcode. Swift comes with it, so there is nothing else to install.
+
+```bash
+mkdir -p ~/Developer
+cd ~/Developer
+git clone https://github.com/Compdoc207/deep-breath.git DeepBreath
+cd DeepBreath
+./scripts/run.sh
+```
+
+`run.sh` builds `build/Deep Breath.app` and opens it. Look for the small ring in the menu bar.
+To work on the code in Xcode, run `open Package.swift` and press Run.
+
+To pick up later changes: `cd ~/Developer/DeepBreath && git pull && ./scripts/run.sh`.
+
+## Safe first run
+
+**Practice run is on by default.** A breath shows the full Inhale list, runs through it and shows the
+results, but quits nothing. Turn it off in **Rules** once the list looks right.
+
+Even with practice off, nothing quits until you press **Exhale**, and every quit is a normal Quit
+(the same as Command-Q). If an app asks to save, Deep Breath leaves it for you and lists it as
+"waiting on you".
+
+## How it decides
+
+- **Never close:** Claude, ChatGPT and Grok (every app with those names), Terminal, iTerm, Warp, Ghostty,
+  VS Code, Cursor, Windsurf, Xcode, Zed, Sublime Text, Nova, BBEdit, JetBrains editors, Vektor, RepairDesk,
+  Screen Sharing, Finder and Deep Breath itself. Chrome, Safari and Edge are kept too until the tab phase
+  can close stale tabs inside them. Edit the list in Rules.
+- **Idle:** not in front for the idle time (4 hours by default, changeable in Rules). macOS keeps no history
+  of this, so Deep Breath starts watching the first time it runs. Apps it has not seen yet are listed but left unticked.
+- **Memory:** measured the way Activity Monitor does: app memory, wired and compressed, out of 48 GB.
+  Each app's figure includes its helper processes.
+
+## The logo
+
+Put the power-tree PNG (the 154 × 174 px file, transparent background) at `Resources/logo.png`
+and rebuild. Until then the app uses a plain tree symbol, and there is no app icon.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `Sources/DeepBreath/Memory.swift` | Memory used, swap, pressure, per-app footprint |
+| `Sources/DeepBreath/BreathEngine.swift` | Inhale (preview), Exhale (run), settle, results |
+| `Sources/DeepBreath/KeepList.swift` | The never-close list and matching |
+| `Sources/DeepBreath/ActivityTracker.swift` | When each app was last in front |
+| `Sources/DeepBreath/Theme.swift` | Colours, clean tree colours, type, buttons |
+| `Sources/DeepBreath/Views/` | Home, Inhale, Exhale, Results, Rules, menu bar |
+| `Resources/Fonts/` | Newsreader, Plus Jakarta Sans, IBM Plex Mono (SIL Open Font License) |
+| `scripts/build-app.sh` | Builds and ad-hoc signs `build/Deep Breath.app` |
