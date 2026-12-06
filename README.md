@@ -55,6 +55,37 @@ public-domain translations). On the results you can **star** it and write **one 
 The **Journal** button shows the week's lines beside their reflections, and your favourites, which can come
 round more often.
 
+## Closing stale tabs
+
+Chrome and Edge cannot say when a tab was last looked at, so a small companion extension
+(`Resources/BrowserExtension`) keeps that clock and closes the tabs a breath asks it to. Set it up in
+**Rules > Browser tabs**: press Set up, then in the browser turn on Developer mode, click Load unpacked and choose
+the folder Finder shows. Do it once per browser profile.
+
+A tab is stale after 24 hours without a look (change it in Rules). Pinned tabs, tabs playing sound, private
+windows and kept sites (claude.ai, chatgpt.com, grok.com, vektortms.com, repairdesk.co to start) never close.
+Windows left with only new-tab pages close too. Command-Shift-T reopens a tab closed by mistake.
+Safari comes later: it needs its extension built inside the app with Xcode.
+
+## Sweeping the Desktop
+
+**Sweep the Desktop** on Home files Desktop and Downloads items into local homes for T Raye Trucking,
+Computer Doctor and Personal.
+
+1. **Protect:** folders with `.git`, `CLAUDE.md`, `.claude`, `node_modules` and the like, projects Claude Code
+   knows, and folders where a process is running are locked and never moved. Open files, links, workspace files
+   and anything downloaded in the last 24 hours wait.
+2. **Homes:** it scores the folders you already have on the Desktop and in Documents, and you pick one per business
+   (or create Documents > name).
+3. **Cards:** each item shows a Quick Look preview and a suggestion with its reason (your rules, the name, where it
+   was downloaded from, the PDF's text). Keys 1 to 6 pick T Raye Trucking, Computer Doctor, Personal, Archive,
+   Trash or Leave. Tick **Do this for files like this** to make a rule.
+4. **Rounds** of 10 end with a chime and a reflection. Later sweeps file what your rules cover and only ask about
+   the rest. A name clash stops and asks: overwrite (the old file goes to Archive), rename with the date, or archive.
+
+Every move is logged. Undo a sweep from its results or from **Rules > Desktop sweep > History**. Trash is the
+Mac's Trash. Duplicates, untitled folders and older versions come next.
+
 ## Also in the app
 
 - **Memory today:** a timeline since midnight, one reading a minute, with each breath marked.

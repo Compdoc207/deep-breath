@@ -128,10 +128,20 @@ final class SweepEngine: ObservableObject {
 
     func homesDone() {
         guard store.homesChosen else { return }
-        // Re-suggest with homes known, so subfolders can be offered.
-        cards = cards.map { SweepCard(item: $0.item, suggestion: SweepClassifier.suggest($0.item, businesses: store.businesses, rules: store.rules)) }
-        stage = cards.isEmpty ? .results : .cards
-        if stage == .results { finish() }
+        stage = .scanning
+        // Re-suggest with homes known, so subfolders can be offered. Reading PDFs runs in the background.
+        let items = cards.map { $0.item }
+        let businesses = store.businesses, rules = store.rules
+        Task {
+            let fresh = await Task.detached(priority: .userInitiated) {
+                items.map { SweepCard(item: $0, suggestion: SweepClassifier.suggest($0, businesses: businesses, rules: rules)) }
+            }.value
+            cards = fresh
+            position = 0
+            roundStart = 0
+            stage = cards.isEmpty ? .results : .cards
+            if stage == .results { finish() }
+        }
     }
 
     // MARK: Cards
