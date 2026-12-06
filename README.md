@@ -45,8 +45,12 @@ Even with practice off, nothing quits until you press **Exhale**, and every quit
 
 ## The logo
 
-`Resources/logo.png` is the power tree (154 × 174 px, transparent). The app tints it: brand green in the header,
-the clean-score colour inside the gauge. The build script also turns it into the app icon.
+`Resources/logo.png` is the power tree (154 × 174 px, transparent). The build script turns it into the app icon.
+
+In the app the logo is the memory gauge. Its outer ring is drawn as a vector (`LogoGeometry` in `Theme.swift`)
+and fills with the clean score: red when the Mac is loaded, working round to green as a breath frees memory.
+The tree (`Resources/logo-tree.png`, made by `scripts/make-logo-parts.py`) carries the same colour.
+The menu bar icon is a small copy of the same gauge.
 
 ## Layout
 

@@ -165,23 +165,71 @@ extension View {
 // MARK: - Logo
 
 enum Logo {
-    /// The power-tree logo, if `Resources/logo.png` is present.
-    static let image: NSImage? = {
-        guard let url = ResourceLocator.url("logo.png") else { return nil }
+    /// The full power-tree logo (used for the app icon).
+    static let image: NSImage? = load("logo.png")
+    /// Just the tree, at 4x, on the same 154 x 174 canvas as the logo.
+    static let tree: NSImage? = load("logo-tree.png")
+
+    private static func load(_ name: String) -> NSImage? {
+        guard let url = ResourceLocator.url(name) else { return nil }
         return NSImage(contentsOf: url)
-    }()
+    }
 }
 
-/// The power tree, tinted any colour (it is used as a mask, like the mockup).
+/// The logo's outer ring, measured from the 154 x 174 logo and drawn as a vector so it stays crisp.
+/// It is a circle open at the top, cut by a straight-sided slot where the tree stands.
+enum LogoGeometry {
+    static let canvas = CGSize(width: 154, height: 174)
+    static let aspect = canvas.width / canvas.height
+    static let centre = CGPoint(x: 76.5, y: 97.5)
+    static let outer: CGFloat = 75.5
+    static let inner: CGFloat = 52.5
+    static let slotHalfWidth: CGFloat = 27.6
+    /// Ring ends in screen degrees (0 = right, 90 = down): from the right of the slot, clockwise round to the left.
+    static let startDegrees = -64.5
+    static let endDegrees = 244.5
+
+    /// The ring from its right-hand end, clockwise, filled to `fraction` (0...1). Coordinates are y-down.
+    static func ring(in rect: CGRect, fraction: Double) -> CGPath {
+        let f = max(0, min(1, fraction))
+        guard f > 0.001 else { return CGMutablePath() }
+        let s = min(rect.width / canvas.width, rect.height / canvas.height)
+        let ox = rect.midX - canvas.width * s / 2
+        let oy = rect.midY - canvas.height * s / 2
+        let c = CGPoint(x: ox + centre.x * s, y: oy + centre.y * s)
+        // Start a little inside the slot so the slot cuts the end flat, like the logo.
+        let a0 = (startDegrees - 8) * .pi / 180
+        let a1 = (f >= 0.999 ? endDegrees + 8 : startDegrees + f * (endDegrees - startDegrees)) * .pi / 180
+        let wedge = CGMutablePath()
+        wedge.addArc(center: c, radius: outer * s, startAngle: a0, endAngle: a1, clockwise: false)
+        wedge.addArc(center: c, radius: inner * s, startAngle: a1, endAngle: a0, clockwise: true)
+        wedge.closeSubpath()
+        let slot = CGPath(rect: CGRect(x: c.x - slotHalfWidth * s, y: oy - 1,
+                                       width: slotHalfWidth * 2 * s, height: c.y - oy + 1),
+                          transform: nil)
+        return wedge.subtracting(slot)
+    }
+}
+
+struct LogoRingShape: Shape {
+    var fraction: Double
+    var animatableData: Double {
+        get { fraction }
+        set { fraction = newValue }
+    }
+    func path(in rect: CGRect) -> Path { Path(LogoGeometry.ring(in: rect, fraction: fraction)) }
+}
+
+/// The power tree on its own, tinted any colour.
 struct TreeMark: View {
     var colour: Color
     var body: some View {
-        if let img = Logo.image {
+        if let img = Logo.tree {
             Image(nsImage: img)
                 .renderingMode(.template)
                 .resizable()
                 .interpolation(.high)
-                .aspectRatio(154.0 / 174.0, contentMode: .fit)
+                .aspectRatio(LogoGeometry.aspect, contentMode: .fit)
                 .foregroundStyle(colour)
         } else {
             Image(systemName: "tree.fill")
@@ -189,6 +237,24 @@ struct TreeMark: View {
                 .aspectRatio(contentMode: .fit)
                 .foregroundStyle(colour)
         }
+    }
+}
+
+/// The whole logo, with the outer ring working as a gauge: filled to `fraction` in `ringColour`,
+/// the rest of the ring in sand.
+struct LogoMark: View {
+    var fraction: Double = 1
+    var ringColour: Color = Paper.green
+    var treeColour: Color = Paper.green
+    var track: Color = Paper.line
+
+    var body: some View {
+        ZStack {
+            LogoRingShape(fraction: 1).fill(track)
+            LogoRingShape(fraction: fraction).fill(ringColour)
+            TreeMark(colour: treeColour)
+        }
+        .aspectRatio(LogoGeometry.aspect, contentMode: .fit)
     }
 }
 

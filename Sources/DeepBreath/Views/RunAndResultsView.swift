@@ -8,9 +8,10 @@ struct RunningView: View {
     var body: some View {
         let s = monitor.snapshot
         HStack(alignment: .center, spacing: 40) {
-            GaugeView(used: engine.liveUsed ?? s.used, total: s.total,
-                      score: CleanScore.memory(s), ring: Paper.moss, breathing: true)
-                .frame(maxWidth: 300, maxHeight: 300)
+            let liveUsed = engine.liveUsed ?? s.used
+            GaugeView(used: liveUsed, total: s.total,
+                      score: CleanScore.memory(s, used: liveUsed), breathing: true)
+                .frame(width: 250, height: 340)
                 .frame(maxWidth: .infinity)
 
             VStack(alignment: .leading, spacing: 14) {

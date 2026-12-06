@@ -1,60 +1,49 @@
 import SwiftUI
 import AppKit
 
-/// The memory gauge: a 14pt ring on a sand track, the power tree inside carrying the clean score.
+/// The memory gauge is the logo itself: its outer ring fills with the clean score, starting red
+/// when the Mac is loaded and working its way round to green as memory frees up. The tree carries
+/// the same colour. Memory used sits underneath.
 struct GaugeView: View {
     var used: UInt64
     var total: UInt64
     var score: Double
-    var ring: Color
     var breathing = false
+    var showReadout = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var inhaled = false
 
-    private var fraction: Double {
-        total > 0 ? min(1, Double(used) / Double(total)) : 0
-    }
-
     var body: some View {
         GeometryReader { geo in
-            let size = min(geo.size.width, geo.size.height)
-            let stroke = size * 14 / 200
-            ZStack {
-                Circle()
-                    .stroke(Paper.line, lineWidth: stroke)
-                    .padding(stroke / 2)
-                Circle()
-                    .trim(from: 0, to: fraction)
-                    .stroke(ring, style: StrokeStyle(lineWidth: stroke, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(stroke / 2)
-                    .opacity(breathing && inhaled ? 0.55 : 1)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 2.4), value: fraction)
-                    .animation(.easeOut(duration: 0.6), value: ring)
-                VStack(spacing: size * 0.035) {
-                    TreeMark(colour: TreeColour.color(score))
-                        .frame(height: size * 0.2)
-                        .animation(reduceMotion ? nil : .easeOut(duration: 1.2), value: score)
-                    Text(Fmt.gb(used))
-                        .font(Typeface.mono(size * 0.16))
-                        .foregroundStyle(Paper.ink)
-                        .contentTransition(.numericText())
-                        .animation(reduceMotion ? nil : .easeOut(duration: 1.2), value: used)
-                    Text("GB used of \(Fmt.gb(total, digits: 0)) GB")
-                        .font(Typeface.body(max(11, size * 0.047)))
-                        .foregroundStyle(Paper.stone)
+            let readout: CGFloat = showReadout ? max(44, geo.size.height * 0.2) : 0
+            let markHeight = max(0, geo.size.height - readout)
+            let colour = TreeColour.color(score)
+            VStack(spacing: 0) {
+                LogoMark(fraction: score / 100, ringColour: colour, treeColour: colour)
+                    .frame(height: markHeight)
+                    .opacity(breathing && inhaled ? 0.6 : 1)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 2.4), value: score)
+                if showReadout {
+                    VStack(spacing: 2) {
+                        Text(Fmt.gb(used))
+                            .font(Typeface.mono(min(40, readout * 0.55)))
+                            .foregroundStyle(Paper.ink)
+                            .contentTransition(.numericText())
+                            .animation(reduceMotion ? nil : .easeOut(duration: 1.2), value: used)
+                        Text("GB used of \(Fmt.gb(total, digits: 0)) GB")
+                            .font(Typeface.body(13))
+                            .foregroundStyle(Paper.stone)
+                    }
+                    .frame(height: readout)
                 }
-                .offset(y: size * 0.02)
             }
-            .frame(width: size, height: size)
-            .position(x: geo.size.width / 2, y: geo.size.height / 2)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .aspectRatio(1, contentMode: .fit)
         .onAppear { startBreathing() }
         .onChange(of: breathing) { _, _ in startBreathing() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(Fmt.gb(used)) gigabytes used of \(Fmt.gb(total, digits: 0))")
+        .accessibilityLabel("\(Fmt.gb(used)) gigabytes used of \(Fmt.gb(total, digits: 0)). Clean score \(Int(score.rounded())).")
     }
 
     private func startBreathing() {

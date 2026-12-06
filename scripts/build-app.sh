@@ -23,6 +23,7 @@ cp -R "$ROOT/Resources/Fonts" "$APP/Contents/Resources/"
 ICON_KEY=""
 if [ -f "$ROOT/Resources/logo.png" ]; then
   cp "$ROOT/Resources/logo.png" "$APP/Contents/Resources/logo.png"
+  [ -f "$ROOT/Resources/logo-tree.png" ] && cp "$ROOT/Resources/logo-tree.png" "$APP/Contents/Resources/logo-tree.png"
   ICONSET="$ROOT/build/AppIcon.iconset"
   rm -rf "$ICONSET"; mkdir -p "$ICONSET"
   if sips -p 200 200 --padColor F7F5F0 "$ROOT/Resources/logo.png" --out "$ROOT/build/logo-square.png" >/dev/null 2>&1; then

@@ -150,18 +150,25 @@ final class MemoryMonitor: ObservableObject {
     }
 }
 
-/// The clean score, 0 to 100. Phase 1 can only measure the memory part of the spec's score
-/// (pressure normal and swap under 2 GB = full marks); the sweep parts arrive in later phases.
+/// The clean score, 0 to 100. It drives the logo ring: red when the Mac is loaded, warming to green
+/// as memory frees up. Phase 1 measures memory only: half from headroom (memory used out of 48 GB,
+/// full marks at half used or less), half from pressure and swap (full marks: pressure normal, swap under 2 GB).
+/// The Desktop and Downloads parts of the spec's score arrive with the sweep.
 enum CleanScore {
-    static func memory(_ s: MemorySnapshot) -> Double {
-        var score: Double
+    static func memory(_ s: MemorySnapshot, used: UInt64? = nil) -> Double {
+        let u = s.total > 0 ? Double(used ?? s.used) / Double(s.total) : 0
+        let headroom = max(0, min(100, (0.95 - u) / 0.45 * 100))
+
+        var pressure: Double
         switch s.pressure {
-        case .normal: score = 100
-        case .elevated: score = 50
-        case .critical: score = 15
+        case .normal: pressure = 100
+        case .elevated: pressure = 45
+        case .critical: pressure = 10
         }
         let swapGB = Double(s.swap) / Fmt.gib
-        if swapGB > 2 { score -= min(40, (swapGB - 2) * 8) }
-        return max(0, min(100, score))
+        if swapGB > 2 { pressure -= min(40, (swapGB - 2) * 8) }
+        pressure = max(0, pressure)
+
+        return (headroom + pressure) / 2
     }
 }

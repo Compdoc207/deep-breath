@@ -36,7 +36,7 @@ struct MainView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            TreeMark(colour: Paper.green).frame(width: 26, height: 30)
+            LogoMark().frame(width: 27, height: 30)
             Text("Deep Breath").font(Typeface.heading(24)).tracking(-0.48)
             Spacer()
             Text(stateText).font(Typeface.body(13)).foregroundStyle(Paper.stone)
@@ -75,15 +75,15 @@ struct HomeView: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 32) {
                 VStack(spacing: 22) {
-                    GaugeView(used: s.used, total: s.total, score: score, ring: s.pressure.colour)
-                        .frame(maxWidth: 290, maxHeight: 290)
+                    GaugeView(used: s.used, total: s.total, score: score)
+                        .frame(width: 250, height: 340)
                     PressureScaleView(pressure: s.pressure, since: monitor.pressureSince, swap: s.swap)
                         .frame(maxWidth: 300)
                 }
                 .frame(maxWidth: .infinity)
 
                 StatGrid {
-                    StatCell("Clean score", detail: "Memory part for now; the sweep adds the rest later") {
+                    StatCell("Clean score", detail: "Memory only for now; the sweep adds the rest later") {
                         VStack(alignment: .leading, spacing: 6) {
                             BigNumber(text: "\(Int(score.rounded()))", colour: TreeColour.color(score))
                             GeometryReader { g in

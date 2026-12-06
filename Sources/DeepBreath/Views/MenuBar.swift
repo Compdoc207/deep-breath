@@ -1,44 +1,44 @@
 import SwiftUI
 import AppKit
 
-/// The menu bar icon: a small ring showing memory used, in the clean-score colour.
+/// The menu bar icon: a small copy of the logo whose ring shows the clean score, red to green.
 struct MenuBarLabel: View {
     @ObservedObject var monitor: MemoryMonitor
 
     var body: some View {
         let s = monitor.snapshot
-        let fraction = s.total > 0 ? Double(s.used) / Double(s.total) : 0
-        Image(nsImage: RingIcon.image(fraction: fraction, colour: TreeColour.nsColor(CleanScore.memory(s))))
+        let score = CleanScore.memory(s)
+        Image(nsImage: LogoIcon.image(fraction: score / 100, colour: TreeColour.nsColor(score)))
             .accessibilityLabel("Deep Breath, \(Fmt.gb(s.used)) GB used")
     }
 }
 
-enum RingIcon {
+enum LogoIcon {
     static func image(fraction: Double, colour: NSColor) -> NSImage {
-        let size = NSSize(width: 18, height: 18)
-        let image = NSImage(size: size, flipped: false) { rect in
-            let lineWidth: CGFloat = 2.6
-            let inset = rect.insetBy(dx: 2, dy: 2)
-            let track = NSBezierPath(ovalIn: inset)
-            track.lineWidth = lineWidth
-            NSColor.labelColor.withAlphaComponent(0.25).setStroke()
-            track.stroke()
-
-            let f = max(0.02, min(1, fraction))
-            let arc = NSBezierPath()
-            arc.appendArc(withCenter: NSPoint(x: rect.midX, y: rect.midY),
-                          radius: inset.width / 2,
-                          startAngle: 90,
-                          endAngle: 90 - 360 * f,
-                          clockwise: true)
-            arc.lineWidth = lineWidth
-            arc.lineCapStyle = .round
-            colour.setStroke()
-            arc.stroke()
+        let size = NSSize(width: 17, height: 19)
+        let tree = Logo.tree.map { tinted($0, colour) }
+        let image = NSImage(size: size, flipped: true) { rect in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.addPath(LogoGeometry.ring(in: rect, fraction: 1))
+            ctx.setFillColor(NSColor.labelColor.withAlphaComponent(0.25).cgColor)
+            ctx.fillPath()
+            ctx.addPath(LogoGeometry.ring(in: rect, fraction: fraction))
+            ctx.setFillColor(colour.cgColor)
+            ctx.fillPath()
+            tree?.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             return true
         }
         image.isTemplate = false
         return image
+    }
+
+    private static func tinted(_ image: NSImage, _ colour: NSColor) -> NSImage {
+        NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect)
+            colour.set()
+            rect.fill(using: .sourceIn)
+            return true
+        }
     }
 }
 
@@ -51,8 +51,8 @@ struct MenuBarView: View {
         let s = monitor.snapshot
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                GaugeView(used: s.used, total: s.total, score: CleanScore.memory(s), ring: s.pressure.colour)
-                    .frame(width: 92, height: 92)
+                GaugeView(used: s.used, total: s.total, score: CleanScore.memory(s), showReadout: false)
+                    .frame(width: 70, height: 80)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Deep Breath").font(Typeface.heading(19))
                     Text("\(Fmt.gb(s.used)) GB of \(Fmt.gb(s.total, digits: 0)) GB").font(Typeface.mono(14))
