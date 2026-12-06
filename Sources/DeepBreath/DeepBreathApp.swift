@@ -32,6 +32,8 @@ struct DeepBreathApp: App {
                 .environmentObject(model.growth)
                 .environmentObject(model.journal)
                 .environmentObject(model.tabs)
+                .environmentObject(model.sweepStore)
+                .environmentObject(model.sweep)
         }
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1040, height: 820)
@@ -58,6 +60,8 @@ final class AppModel: ObservableObject {
     let growth: GrowthWatcher
     let journal: Journal
     let tabs: BrowserTabs
+    let sweepStore: SweepStore
+    let sweep: SweepEngine
     let engine: BreathEngine
     let reminders: ReminderCenter
     let dock = DockIconController()
@@ -81,6 +85,9 @@ final class AppModel: ObservableObject {
         self.growth = GrowthWatcher()
         self.journal = journal
         self.tabs = tabs
+        let sweepStore = SweepStore()
+        self.sweepStore = sweepStore
+        self.sweep = SweepEngine(store: sweepStore, settings: settings, journal: journal)
         self.engine = engine
         self.reminders = ReminderCenter(monitor: monitor, settings: settings, journal: journal, engine: engine, tabs: tabs)
         BrowserSetup.refreshManifests()

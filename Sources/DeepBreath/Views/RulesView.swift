@@ -4,6 +4,8 @@ struct RulesView: View {
     @EnvironmentObject private var keepList: KeepList
     @EnvironmentObject private var settings: BreathSettings
     @EnvironmentObject private var tabs: BrowserTabs
+    @EnvironmentObject private var sweepStore: SweepStore
+    @State private var undoneMessage: String?
     @State private var setupMessage: String?
     @State private var setupShown: Browser?
     @State private var newSite = ""
@@ -123,6 +125,74 @@ struct RulesView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 12) {
+                        Text("Desktop sweep").font(Typeface.heading(19))
+                        VStack(spacing: 0) {
+                            ForEach(Array(sweepStore.businesses.enumerated()), id: \.offset) { i, b in
+                                HStack(spacing: 10) {
+                                    Text(b.name).font(Typeface.body(14, weight: .semibold))
+                                    Text(b.home.map { $0.replacingOccurrences(of: SweepFiles.home.path, with: "~") } ?? "No home yet")
+                                        .font(Typeface.mono(12)).foregroundStyle(Paper.stone).lineLimit(1).truncationMode(.middle)
+                                    Spacer()
+                                    if b.home != nil {
+                                        Button("Choose again") { sweepStore.businesses[i].home = nil }
+                                            .buttonStyle(PaperButtonStyle(compact: true))
+                                    }
+                                }
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                Hairrule()
+                            }
+                        }
+                        .hairlinePanel()
+                        Text(sweepStore.learned
+                             ? "The learning run is done, so sweeps file what your rules cover and ask about the rest."
+                             : "Your first sweep is a learning run: you decide each item, and it learns from you.")
+                            .font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !sweepStore.rules.isEmpty {
+                            Text("Rules you taught it").font(Typeface.body(14, weight: .semibold))
+                            VStack(spacing: 0) {
+                                ForEach(sweepStore.rules) { rule in
+                                    HStack(spacing: 10) {
+                                        Text(ruleLabel(rule)).font(Typeface.body(13))
+                                        Spacer()
+                                        Button("Remove") { sweepStore.removeRule(rule) }.buttonStyle(PaperButtonStyle(compact: true))
+                                    }
+                                    .padding(.horizontal, 14).padding(.vertical, 6)
+                                    Hairrule()
+                                }
+                            }
+                            .hairlinePanel()
+                        }
+                        if !sweepStore.runs.isEmpty {
+                            Text("History").font(Typeface.body(14, weight: .semibold))
+                            VStack(spacing: 0) {
+                                ForEach(sweepStore.runs.prefix(8)) { run in
+                                    HStack(spacing: 10) {
+                                        Text(run.date.formatted(date: .abbreviated, time: .shortened)).font(Typeface.mono(12))
+                                        Text("\(run.moves.count) move\(run.moves.count == 1 ? "" : "s")").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                        Spacer()
+                                        if run.undone {
+                                            Text("Undone").font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                        } else if !run.moves.isEmpty {
+                                            Button("Undo") {
+                                                let n = sweepStore.undo(run.id)
+                                                undoneMessage = "\(n) item\(n == 1 ? "" : "s") went back where they were."
+                                            }
+                                            .buttonStyle(PaperButtonStyle(compact: true))
+                                        }
+                                    }
+                                    .padding(.horizontal, 14).padding(.vertical, 6)
+                                    Hairrule()
+                                }
+                            }
+                            .hairlinePanel()
+                            if let undoneMessage {
+                                Text(undoneMessage).font(Typeface.body(13))
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("Start and shortcut").font(Typeface.heading(19))
                         settingRow(isOn: $loginOn,
                                    title: "Open at login",
@@ -211,6 +281,24 @@ struct RulesView: View {
         }
         .background(Paper.bg)
         .preferredColorScheme(.light)
+    }
+
+    private func ruleLabel(_ rule: SweepRule) -> String {
+        let what: String
+        if rule.token.hasPrefix("word:") {
+            what = "Named with \u{201C}\(rule.token.dropFirst(5))\u{201D}"
+        } else {
+            let parts = rule.token.dropFirst(5).split(separator: "|")
+            what = (parts.first.map { $0.uppercased() } ?? "") + " files" + (parts.count > 1 ? " " + parts[1].replacingOccurrences(of: "from:", with: "from ") : "")
+        }
+        let whereTo: String
+        switch rule.choice {
+        case .business(let i): whereTo = sweepStore.businesses.indices.contains(i) ? sweepStore.businesses[i].name : "a home"
+        case .archive: whereTo = "Archive"
+        case .trash: whereTo = "the Trash"
+        case .leave: whereTo = "stay on the Desktop"
+        }
+        return "\(what) → \(whereTo)" + (rule.subfolder.map { " > \($0)" } ?? "")
     }
 
     private func addSite() {

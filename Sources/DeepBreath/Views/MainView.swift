@@ -9,6 +9,8 @@ struct MainView: View {
     @EnvironmentObject private var settings: BreathSettings
     @EnvironmentObject private var journal: Journal
     @EnvironmentObject private var tabs: BrowserTabs
+    @EnvironmentObject private var sweep: SweepEngine
+    @EnvironmentObject private var sweepStore: SweepStore
     @State private var showRules = false
     @State private var showJournal = false
 
@@ -17,12 +19,16 @@ struct MainView: View {
             header
             Hairrule()
             Group {
+                if sweep.active {
+                    SweepView()
+                } else {
                 switch engine.stage {
                 case .home: HomeView()
                 case .preparing: PreparingView()
                 case .preview: PreviewView()
                 case .running, .settling, .breathing: RunningView()
                 case .results: ResultsView()
+                }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -34,6 +40,7 @@ struct MainView: View {
         .tint(Paper.moss)
         .sheet(isPresented: $showRules) {
             RulesView().environmentObject(keepList).environmentObject(settings).environmentObject(tabs)
+                .environmentObject(sweepStore)
         }
         .sheet(isPresented: $showJournal) {
             JournalView().environmentObject(journal)
@@ -54,16 +61,26 @@ struct MainView: View {
             Text(stateText).font(Typeface.body(13)).foregroundStyle(Paper.stone)
             Button("Journal") { showJournal = true }
                 .buttonStyle(PaperButtonStyle(compact: true))
-                .disabled(engine.isBusy)
+                .disabled(engine.isBusy || sweep.active)
             Button("Rules") { showRules = true }
                 .buttonStyle(PaperButtonStyle(compact: true))
-                .disabled(engine.isBusy)
+                .disabled(engine.isBusy || sweep.active)
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 18)
     }
 
     private var stateText: String {
+        if sweep.active {
+            switch sweep.stage {
+            case .homes: return "Picking homes"
+            case .cards: return sweep.isLearningRun ? "Learning run" : "Needs you"
+            case .roundDone: return "Round done"
+            case .clash: return "Same name"
+            case .results: return "Swept"
+            default: return "Sweeping"
+            }
+        }
         switch engine.stage {
         case .home: return "Ready"
         case .preparing: return "Looking at what is open"
@@ -86,6 +103,9 @@ struct HomeView: View {
     @EnvironmentObject private var stats: LifetimeStats
     @EnvironmentObject private var journal: Journal
     @EnvironmentObject private var tabs: BrowserTabs
+    @EnvironmentObject private var sweep: SweepEngine
+    @State private var desktopItems: Int?
+    @State private var downloadsItems: Int?
 
     var body: some View {
         let s = monitor.snapshot
@@ -131,6 +151,12 @@ struct HomeView: View {
                             StatCell("Stale tabs", detail: "not looked at for \(tabs.staleHours) hours") {
                                 BigNumber(text: tabs.connected.isEmpty ? "–" : "\(staleCount)")
                             }
+                            StatCell("Desktop items", detail: desktopItems.map { $0 > 10 ? "aim for 10 or fewer" : "clear" } ?? "counted after your first sweep") {
+                                BigNumber(text: desktopItems.map { "\($0)" } ?? "–")
+                            }
+                            StatCell("Downloads", detail: downloadsItems == nil ? "counted after your first sweep" : "items waiting to be filed") {
+                                BigNumber(text: downloadsItems.map { "\($0)" } ?? "–")
+                            }
                         }
                         MemoryTimelineView(totalGB: Double(s.total) / Fmt.gib)
                         GrowingAppsView()
@@ -146,6 +172,8 @@ struct HomeView: View {
                 Button("Take a Deep Breath") { Task { await engine.inhale() } }
                     .buttonStyle(PaperButtonStyle(primary: true))
                     .keyboardShortcut(.defaultAction)
+                Button("Sweep the Desktop") { Task { await sweep.start() } }
+                    .buttonStyle(PaperButtonStyle())
                 Text(settings.practiceRun
                      ? "Practice run is on: you will see what would close, and nothing quits."
                      : "You will see the list first, and nothing quits until you press Exhale.")
@@ -171,6 +199,15 @@ struct HomeView: View {
             .padding(.horizontal, 32)
             .padding(.vertical, 12)
         }
+        .onAppear(perform: countClutter)
+        .onReceive(monitor.$snapshot) { _ in countClutter() }
+    }
+
+    /// Desktop and Downloads are only read once a sweep has begun, so macOS asks for folder access then.
+    private func countClutter() {
+        guard sweep.store.homesChosen || !sweep.store.runs.isEmpty else { return }
+        desktopItems = SweepScanner.desktopCount()
+        downloadsItems = (try? FileManager.default.contentsOfDirectory(atPath: SweepFiles.downloads.path).filter { !$0.hasPrefix(".") }.count) ?? 0
     }
 
     private var tabsDetail: String {
