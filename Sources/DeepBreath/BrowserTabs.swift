@@ -136,7 +136,7 @@ final class BrowserTabs: ObservableObject {
     private var timer: Timer?
 
     init() {
-        staleHours = UserDefaults.standard.object(forKey: "tabs.staleHours") as? Int ?? 24
+        staleHours = UserDefaults.standard.object(forKey: "tabs.staleHours") as? Int ?? 12
         keepSites = UserDefaults.standard.stringArray(forKey: "tabs.keepSites") ?? Self.defaultKeepSites
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }

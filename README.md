@@ -62,7 +62,7 @@ Chrome and Edge cannot say when a tab was last looked at, so a small companion e
 **Rules > Browser tabs**: press Set up, then in the browser turn on Developer mode, click Load unpacked and choose
 the folder Finder shows. Do it once per browser profile.
 
-A tab is stale after 24 hours without a look (change it in Rules). Pinned tabs, tabs playing sound, private
+A tab is stale after 12 hours without a look (change it in Rules). Pinned tabs, tabs playing sound, private
 windows and kept sites (claude.ai, chatgpt.com, grok.com, vektortms.com, repairdesk.co to start) never close.
 Windows left with only new-tab pages close too. Command-Shift-T reopens a tab closed by mistake.
 Safari comes later: it needs its extension built inside the app with Xcode.
