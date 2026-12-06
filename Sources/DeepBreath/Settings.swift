@@ -63,6 +63,11 @@ final class LifetimeStats: ObservableObject {
         tabsClosed = store.integer(forKey: "life.tabsClosed")
     }
 
+    func addTabsClosed(_ n: Int) {
+        tabsClosed += n
+        d.set(tabsClosed, forKey: "life.tabsClosed")
+    }
+
     func record(reclaimed: UInt64, appsQuit quit: Int, tabsClosed tabs: Int = 0) {
         tabsClosed += tabs
         d.set(tabsClosed, forKey: "life.tabsClosed")

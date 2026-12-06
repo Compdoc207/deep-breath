@@ -105,6 +105,7 @@ struct HomeView: View {
     @EnvironmentObject private var tabs: BrowserTabs
     @EnvironmentObject private var sweep: SweepEngine
     @State private var desktopItems: Int?
+    @State private var confirmTabs = false
     @State private var downloadsItems: Int?
 
     var body: some View {
@@ -156,6 +157,27 @@ struct HomeView: View {
                             }
                             StatCell("Downloads", detail: downloadsItems == nil ? "counted after your first sweep" : "items waiting to be filed") {
                                 BigNumber(text: downloadsItems.map { "\($0)" } ?? "–")
+                            }
+                        }
+                        if !tabs.connected.isEmpty {
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Button(engine.closingTabs ? "Closing tabs…" : "Close \(staleCount) stale tab\(staleCount == 1 ? "" : "s")") {
+                                    confirmTabs = true
+                                }
+                                .buttonStyle(PaperButtonStyle(primary: staleCount > 0))
+                                .disabled(staleCount == 0 || engine.closingTabs || engine.isBusy)
+                                if let msg = engine.tabMessage {
+                                    Text(msg).font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .confirmationDialog(confirmTitle, isPresented: $confirmTabs) {
+                                Button("Close \(staleCount) tab\(staleCount == 1 ? "" : "s")") {
+                                    Task { await engine.closeStaleTabsNow() }
+                                }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("Not looked at for \(tabs.staleHours) hours. Pinned tabs, tabs playing sound and kept sites stay open. Command-Shift-T reopens a tab.")
                             }
                         }
                         MemoryTimelineView(totalGB: Double(s.total) / Fmt.gib)
@@ -214,6 +236,11 @@ struct HomeView: View {
         guard sweep.store.homesChosen || !sweep.store.runs.isEmpty else { return }
         desktopItems = SweepScanner.desktopCount()
         downloadsItems = (try? FileManager.default.contentsOfDirectory(atPath: SweepFiles.downloads.path).filter { !$0.hasPrefix(".") }.count) ?? 0
+    }
+
+    private var confirmTitle: String {
+        let per = engine.staleTabCounts.map { "\($0.1) in \($0.0.name)" }.joined(separator: ", ")
+        return "Close \(staleCount) stale tab\(staleCount == 1 ? "" : "s")? \(per)"
     }
 
     private var tabsDetail: String {

@@ -130,7 +130,7 @@ final class BrowserTabs: ObservableObject {
     /// Tabs on these sites never close.
     @Published var keepSites: [String] { didSet { UserDefaults.standard.set(keepSites, forKey: "tabs.keepSites") } }
 
-    static let staleChoices = [12, 24, 48, 72]
+    static let staleChoices = [2, 4, 8, 12, 24, 48, 72]
     static let defaultKeepSites = ["claude.ai", "chatgpt.com", "grok.com", "vektortms.com", "repairdesk.co"]
 
     private var timer: Timer?

@@ -100,6 +100,9 @@ final class BreathEngine: ObservableObject {
     /// When the guided breath began, if it is on for this breath.
     @Published var breathStart: Date?
     @Published var breathSkipped = false
+    /// The result of the last "Close stale tabs" from Home or the menu bar.
+    @Published var tabMessage: String?
+    @Published var closingTabs = false
 
     let monitor: MemoryMonitor
     let keepList: KeepList
@@ -343,6 +346,44 @@ final class BreathEngine: ObservableObject {
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             Chimes.shared.needsYou()
         }
+    }
+
+    /// Stale tabs per connected browser, for the quick close.
+    var staleTabCounts: [(Browser, Int)] {
+        tabs.connected.map { ($0, tabs.staleTabs($0).count) }.filter { $0.1 > 0 }
+    }
+
+    /// Closes every stale tab now, without a full breath.
+    func closeStaleTabsNow() async {
+        guard !isBusy, !closingTabs else { return }
+        closingTabs = true
+        tabs.refresh()
+        var parts: [String] = []
+        var total = 0
+        var windows = 0
+        for browser in tabs.connected {
+            let ids = tabs.staleTabs(browser).map(\.id)
+            guard !ids.isEmpty else { continue }
+            if let r = await tabs.close(browser, tabIds: ids) {
+                total += r.tabs
+                windows += r.windows
+                parts.append("\(r.tabs) in \(browser.name)")
+            } else {
+                parts.append("\(browser.name) did not answer")
+            }
+        }
+        if total > 0 {
+            stats.addTabsClosed(total)
+            let win = windows > 0 ? " and \(windows) empty window\(windows == 1 ? "" : "s")" : ""
+            tabMessage = "Closed \(total) stale tab\(total == 1 ? "" : "s")\(win): \(parts.joined(separator: ", ")). Command-Shift-T reopens one."
+            Chimes.shared.enabled = settings.chimes
+            Chimes.shared.finish()
+        } else {
+            tabMessage = parts.isEmpty ? "No stale tabs to close right now." : parts.joined(separator: ", ")
+        }
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        tabs.refresh()
+        closingTabs = false
     }
 
     func skipBreath() {

@@ -68,6 +68,18 @@ struct MenuBarView: View {
                 } label: { Text("Take a Deep Breath").frame(maxWidth: .infinity) }
                     .buttonStyle(PaperButtonStyle(primary: true))
                     .disabled(engine.isBusy)
+                if !engine.staleTabCounts.isEmpty {
+                    let n = engine.staleTabCounts.reduce(0) { $0 + $1.1 }
+                    Button {
+                        Task { await engine.closeStaleTabsNow() }
+                    } label: { Text("Close \(n) stale tab\(n == 1 ? "" : "s")").frame(maxWidth: .infinity) }
+                        .buttonStyle(PaperButtonStyle())
+                        .disabled(engine.closingTabs || engine.isBusy)
+                }
+                if let msg = engine.tabMessage {
+                    Text(msg).font(Typeface.body(12)).foregroundStyle(Paper.stone)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button { showMain() } label: { Text("Open Deep Breath").frame(maxWidth: .infinity) }
                     .buttonStyle(PaperButtonStyle())
             }
