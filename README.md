@@ -43,9 +43,17 @@ Even with practice off, nothing quits until you press **Exhale**, and every quit
 - **Memory:** measured the way Activity Monitor does: app memory, wired and compressed, out of 48 GB.
   Each app's figure includes its helper processes.
 
+## A moment for you
+
+Each breath shows a Stoic reflection while the Mac recovers: Marcus Aurelius most often, with Seneca and
+Epictetus, from public-domain translations. A shuffled deck means none repeats until all have been shown.
+While memory settles, breathe with the logo, in as it fades and out as it returns. Turn it off in Rules.
+
 ## The logo
 
-`Resources/logo.png` is the power tree (154 × 174 px, transparent). The build script turns it into the app icon.
+`Resources/logo.png` is the power tree (154 × 174 px, transparent). The app icon (`Resources/AppIcon.icns`,
+drawn by `scripts/make-app-icon.py`) is the logo in brand green on a paper tile, and Deep Breath shows in the
+Dock while it runs as well as in the menu bar.
 
 In the app the logo is the memory gauge. Its outer ring is drawn as a vector (`LogoGeometry` in `Theme.swift`)
 and fills with the clean score: red when the Mac is loaded, working round to green as a breath frees memory.

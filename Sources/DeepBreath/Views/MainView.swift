@@ -31,7 +31,12 @@ struct MainView: View {
         .sheet(isPresented: $showRules) {
             RulesView().environmentObject(keepList).environmentObject(settings)
         }
-        .onAppear { NSApp.activate(ignoringOtherApps: true) }
+        .onAppear {
+            if Bundle.main.bundleIdentifier == nil, let url = ResourceLocator.url("AppIcon.png") {
+                NSApp.applicationIconImage = NSImage(contentsOf: url)
+            }
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     private var header: some View {

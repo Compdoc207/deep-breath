@@ -78,6 +78,8 @@ final class BreathEngine: ObservableObject {
     @Published var result: BreathResult?
     /// During a run the gauge shows this, easing down as apps close.
     @Published var liveUsed: UInt64?
+    /// The Stoic reflection for this breath: a new one each time, shown while memory recovers.
+    @Published var reflection: Reflection?
 
     let monitor: MemoryMonitor
     let keepList: KeepList
@@ -169,6 +171,7 @@ final class BreathEngine: ObservableObject {
         let practice = settings.practiceRun
         let before = MemoryReader.read()
 
+        reflection = settings.reflections ? Reflections.next() : nil
         Chimes.shared.enabled = settings.chimes
         Chimes.shared.start()
         runItems = chosen.map { RunItem(id: $0.id, name: $0.name, footprint: $0.footprint, state: .pending) }
@@ -230,6 +233,7 @@ final class BreathEngine: ObservableObject {
     }
 
     func done() {
+        reflection = nil
         candidates = []
         runItems = []
         stage = .home

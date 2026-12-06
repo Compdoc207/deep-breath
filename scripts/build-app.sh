@@ -21,9 +21,14 @@ cp "$BIN_DIR/DeepBreath" "$APP/Contents/MacOS/DeepBreath"
 cp -R "$ROOT/Resources/Fonts" "$APP/Contents/Resources/"
 
 ICON_KEY=""
-if [ -f "$ROOT/Resources/logo.png" ]; then
-  cp "$ROOT/Resources/logo.png" "$APP/Contents/Resources/logo.png"
-  [ -f "$ROOT/Resources/logo-tree.png" ] && cp "$ROOT/Resources/logo-tree.png" "$APP/Contents/Resources/logo-tree.png"
+for f in logo.png logo-tree.png AppIcon.png; do
+  if [ -f "$ROOT/Resources/$f" ]; then cp "$ROOT/Resources/$f" "$APP/Contents/Resources/$f"; fi
+done
+if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
+  # The power-tree icon, drawn by scripts/make-app-icon.py
+  cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+  ICON_KEY="<key>CFBundleIconFile</key><string>AppIcon</string>"
+elif [ -f "$ROOT/Resources/logo.png" ]; then
   ICONSET="$ROOT/build/AppIcon.iconset"
   rm -rf "$ICONSET"; mkdir -p "$ICONSET"
   if sips -p 200 200 --padColor F7F5F0 "$ROOT/Resources/logo.png" --out "$ROOT/build/logo-square.png" >/dev/null 2>&1; then
@@ -49,7 +54,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSUIElement</key><true/>
+  <key>LSUIElement</key><false/>
   <key>NSHighResolutionCapable</key><true/>
   $ICON_KEY
 </dict>
@@ -58,4 +63,6 @@ PLIST
 
 # Ad-hoc signature so macOS runs it locally. Not sandboxed: it needs to see and quit other apps.
 codesign --force --sign - "$APP"
+# Tell Finder and the Dock to pick up the new icon.
+touch "$APP"
 echo "Built: $APP"

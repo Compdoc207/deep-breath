@@ -8,6 +8,8 @@ final class BreathSettings: ObservableObject {
     /// Practice run: the whole breath runs and reports, but nothing is quit.
     @Published var practiceRun: Bool { didSet { d.set(practiceRun, forKey: "practiceRun") } }
     @Published var chimes: Bool { didSet { d.set(chimes, forKey: "chimes") } }
+    /// A Stoic reflection on screen while the Mac recovers.
+    @Published var reflections: Bool { didSet { d.set(reflections, forKey: "reflections") } }
 
     static let idleChoices = [15, 30, 60, 120, 240, 480]
 
@@ -16,6 +18,7 @@ final class BreathSettings: ObservableObject {
         idleMinutes = store.object(forKey: "idleMinutes") as? Int ?? 240
         practiceRun = store.object(forKey: "practiceRun") as? Bool ?? true
         chimes = store.object(forKey: "chimes") as? Bool ?? true
+        reflections = store.object(forKey: "reflections") as? Bool ?? true
     }
 }
 

@@ -29,6 +29,9 @@ struct RulesView: View {
                         settingRow(isOn: $settings.chimes,
                                    title: "Chimes",
                                    note: "One chime when a run starts, two notes when it finishes, a low tone when something needs you.")
+                        settingRow(isOn: $settings.reflections,
+                                   title: "Stoic reflection",
+                                   note: "A different line from Marcus Aurelius, Seneca or Epictetus on each breath, to steady yourself while the Mac recovers.")
                         HStack(spacing: 10) {
                             Text("Idle after").font(Typeface.body(14))
                             Picker("", selection: $settings.idleMinutes) {

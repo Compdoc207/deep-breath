@@ -32,7 +32,11 @@ struct RunningView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 320)
+                .frame(maxHeight: 260)
+                if let r = engine.reflection {
+                    Hairrule().padding(.top, 6)
+                    ReflectionView(reflection: r)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -40,7 +44,9 @@ struct RunningView: View {
     }
 
     private var subtitle: String {
-        if case let .settling(n) = engine.stage { return "Letting memory settle before measuring again: \(n) s" }
+        if case let .settling(n) = engine.stage {
+            return "Letting memory settle: \(n) s. Breathe with the logo, in as it fades and out as it returns."
+        }
         return engine.settings.practiceRun ? "Practice run: going through the list without quitting." : "Asking each app to quit, the same as Command-Q."
     }
 
@@ -102,6 +108,10 @@ struct ResultsView: View {
                         }
                         .overlay(Rectangle().stroke(Paper.line, lineWidth: 0.5))
                         .background(Paper.linen)
+
+                        if let reflection = engine.reflection {
+                            ReflectionView(reflection: reflection, label: "To carry with you")
+                        }
 
                         VStack(alignment: .leading, spacing: 8) {
                             Text("What I did").font(Typeface.heading(19)).tracking(-0.2)
@@ -169,5 +179,35 @@ struct BeforeAfter: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .overlay(Rectangle().stroke(Paper.line, lineWidth: 0.5))
+    }
+}
+
+/// A Stoic reflection set like a line in a print journal: Newsreader for the words, stone for the source.
+struct ReflectionView: View {
+    var reflection: Reflection
+    var label: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let label {
+                Text(label).font(Typeface.body(13)).foregroundStyle(Paper.stone)
+            }
+            Text(reflection.text)
+                .font(Typeface.heading(20))
+                .tracking(-0.2)
+                .lineSpacing(3)
+                .foregroundStyle(Paper.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("\(reflection.author), \(reflection.source)")
+                .font(Typeface.body(13))
+                .foregroundStyle(Paper.stone)
+        }
+        .padding(.leading, 14)
+        .overlay(alignment: .leading) {
+            Rectangle().fill(Paper.line).frame(width: 2)
+        }
+        .frame(maxWidth: 560, alignment: .leading)
+        .textSelection(.enabled)
+        .accessibilityElement(children: .combine)
     }
 }
