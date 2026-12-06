@@ -62,8 +62,9 @@ final class ReminderCenter {
     }
 
     func start() {
+        // The timer fires on the main run loop, so this is already on the main actor.
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.check() }
+            MainActor.assumeIsolated { self?.check() }
         }
     }
 

@@ -104,8 +104,9 @@ final class GrowthWatcher: ObservableObject {
         let paths = bundles
         let labels = names
         DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let watcher = self else { return }
             let footprints = FootprintReader.footprints(bundles: paths)
-            DispatchQueue.main.async { self?.apply(footprints, labels: labels) }
+            DispatchQueue.main.async { watcher.apply(footprints, labels: labels) }
         }
     }
 
