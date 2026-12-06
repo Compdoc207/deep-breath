@@ -174,11 +174,17 @@ struct HomeView: View {
                     .keyboardShortcut(.defaultAction)
                 Button("Sweep the Desktop") { Task { await sweep.start() } }
                     .buttonStyle(PaperButtonStyle())
-                Text(settings.practiceRun
-                     ? "Practice run is on: you will see what would close, and nothing quits."
-                     : "You will see the list first, and nothing quits until you press Exhale.")
-                    .font(Typeface.body(13))
-                    .foregroundStyle(Paper.stone)
+                if settings.practiceRun {
+                    StatusMark(kind: .needsYou)
+                    Text("Practice run: nothing closes.")
+                        .font(Typeface.body(13))
+                    Button("Go live") { settings.practiceRun = false }
+                        .buttonStyle(PaperButtonStyle(compact: true))
+                } else {
+                    Text("Live: stale tabs close and idle apps quit when you press Exhale. You see the list first.")
+                        .font(Typeface.body(13))
+                        .foregroundStyle(Paper.stone)
+                }
                 Spacer()
                 if settings.shortcut {
                     Text(HotKey.label).font(Typeface.mono(12)).foregroundStyle(Paper.stone)

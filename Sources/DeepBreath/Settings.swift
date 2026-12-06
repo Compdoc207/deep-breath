@@ -28,7 +28,13 @@ final class BreathSettings: ObservableObject {
     init() {
         let store = UserDefaults.standard
         idleMinutes = store.object(forKey: "idleMinutes") as? Int ?? 240
-        practiceRun = store.object(forKey: "practiceRun") as? Bool ?? true
+        // Live by default: Kev asked to move from practice to real runs. Switch any saved
+        // practice setting off once; after that, the Rules and Home switches decide.
+        if !store.bool(forKey: "practiceRun.wentLive.v1") {
+            store.set(false, forKey: "practiceRun")
+            store.set(true, forKey: "practiceRun.wentLive.v1")
+        }
+        practiceRun = store.object(forKey: "practiceRun") as? Bool ?? false
         chimes = store.object(forKey: "chimes") as? Bool ?? true
         reflections = store.object(forKey: "reflections") as? Bool ?? true
         guidedBreath = store.object(forKey: "guidedBreath") as? Bool ?? true
