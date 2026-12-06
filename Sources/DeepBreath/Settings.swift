@@ -12,9 +12,10 @@ final class BreathSettings: ObservableObject {
     static let idleChoices = [15, 30, 60, 120, 240, 480]
 
     init() {
-        idleMinutes = d.object(forKey: "idleMinutes") as? Int ?? 240
-        practiceRun = d.object(forKey: "practiceRun") as? Bool ?? true
-        chimes = d.object(forKey: "chimes") as? Bool ?? true
+        let store = UserDefaults.standard
+        idleMinutes = store.object(forKey: "idleMinutes") as? Int ?? 240
+        practiceRun = store.object(forKey: "practiceRun") as? Bool ?? true
+        chimes = store.object(forKey: "chimes") as? Bool ?? true
     }
 }
 
@@ -26,9 +27,10 @@ final class LifetimeStats: ObservableObject {
     @Published private(set) var appsQuit: Int
 
     init() {
-        breaths = d.integer(forKey: "life.breaths")
-        reclaimedBytes = UInt64(max(0, d.double(forKey: "life.reclaimed")))
-        appsQuit = d.integer(forKey: "life.appsQuit")
+        let store = UserDefaults.standard
+        breaths = store.integer(forKey: "life.breaths")
+        reclaimedBytes = UInt64(max(0, store.double(forKey: "life.reclaimed")))
+        appsQuit = store.integer(forKey: "life.appsQuit")
     }
 
     func record(reclaimed: UInt64, appsQuit quit: Int) {

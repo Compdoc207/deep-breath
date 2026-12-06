@@ -34,14 +34,22 @@ struct DeepBreathApp: App {
 
 @MainActor
 final class AppModel: ObservableObject {
-    let monitor = MemoryMonitor()
-    let keepList = KeepList()
-    let settings = BreathSettings()
-    let stats = LifetimeStats()
+    let monitor: MemoryMonitor
+    let keepList: KeepList
+    let settings: BreathSettings
+    let stats: LifetimeStats
     let engine: BreathEngine
 
     init() {
-        engine = BreathEngine(monitor: monitor, keepList: keepList, settings: settings, stats: stats)
+        let monitor = MemoryMonitor()
+        let keepList = KeepList()
+        let settings = BreathSettings()
+        let stats = LifetimeStats()
+        self.monitor = monitor
+        self.keepList = keepList
+        self.settings = settings
+        self.stats = stats
+        self.engine = BreathEngine(monitor: monitor, keepList: keepList, settings: settings, stats: stats)
         ActivityTracker.shared.start()
         Chimes.shared.enabled = settings.chimes
     }
