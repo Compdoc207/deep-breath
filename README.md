@@ -47,7 +47,7 @@ Even with practice off, nothing quits until you press **Exhale**, and every quit
 
 When you press Exhale, a **guided breath** starts alongside the clean: three rounds of breathe in for 4,
 hold for 4, breathe out for 6 (about 42 seconds). The tree in the logo fades as you breathe in and returns as
-you breathe out, with a very soft tone at each change so you can close your eyes. The results wait for you
+you breathe out, with a very soft tone counting each second and a slightly higher tone at each change, so you can close your eyes. The results wait for you
 to finish, or press Skip.
 
 Each breath also shows a **Stoic reflection** (Marcus Aurelius most often, with Seneca and Epictetus, from

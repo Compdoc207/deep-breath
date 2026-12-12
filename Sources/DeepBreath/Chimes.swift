@@ -26,19 +26,16 @@ final class Chimes {
     func finish() { play([659.25, 783.99]) }
     /// A low single tone when something needs Kev.
     func needsYou() { play([196.0], level: 0.10) }
-    /// Very soft tones for the guided breath: rising for in, level for hold, falling for out.
-    func breathCue(_ phase: BreathPattern.Phase) {
-        switch phase {
-        case .inhale: play([392.0], level: 0.05)
-        case .hold: play([440.0], level: 0.035)
-        case .exhale: play([329.63], level: 0.05)
-        }
-    }
+    /// The guided breath's count: a very soft, short, low tone each second.
+    func breathCount() { play([349.23], level: 0.028, length: 0.35) }
+    /// A slightly higher, clearer tone at each change: breathe in, hold, breathe out.
+    func breathChange() { play([523.25], level: 0.055, length: 0.9) }
 
-    func play(_ notes: [Double], gap: Double = 0.2, level: Float = 0.12) {
+    func play(_ notes: [Double], gap: Double = 0.2, level: Float = 0.12, length: Double = 1.4) {
         guard enabled, !notes.isEmpty else { return }
         prepare()
-        let noteLength = 1.4
+        let noteLength = length
+        let decay = 3.2 * 1.4 / length
         let total = gap * Double(notes.count - 1) + noteLength + 0.1
         let frames = AVAudioFrameCount(total * sampleRate)
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
@@ -51,7 +48,7 @@ final class Chimes {
                 let idx = start + j
                 if idx >= Int(frames) { break }
                 let t = Double(j) / sampleRate
-                let env = t < 0.03 ? t / 0.03 : exp(-(t - 0.03) * 3.2)
+                let env = t < 0.03 ? t / 0.03 : exp(-(t - 0.03) * decay)
                 data[idx] += Float(sin(2 * .pi * freq * t) * env) * level
             }
         }

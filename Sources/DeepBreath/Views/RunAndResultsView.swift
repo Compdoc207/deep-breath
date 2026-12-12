@@ -27,8 +27,11 @@ struct RunningView: View {
                             }
                         }
                         .onChange(of: cueKey(state)) { _, _ in
-                            if settings.breathTones && settings.chimes && !done {
-                                Chimes.shared.breathCue(state.phase)
+                            guard settings.breathTones && settings.chimes && !done else { return }
+                            if state.secondInPhase == 0 {
+                                Chimes.shared.breathChange()
+                            } else {
+                                Chimes.shared.breathCount()
                             }
                         }
                     }
@@ -72,9 +75,9 @@ struct RunningView: View {
         .padding(32)
     }
 
-    /// Changes once per phase, so a tone plays at each change.
+    /// Changes once a second, so a soft tone counts and a higher one marks each change.
     private func cueKey(_ s: BreathPattern.State) -> Int {
-        s.finished ? -1 : s.round * 10 + s.phase.rawValue
+        s.finished ? -1 : s.round * 1000 + s.phase.rawValue * 100 + s.secondInPhase
     }
 
     private var subtitle: String {

@@ -42,7 +42,7 @@ struct RulesView: View {
                                    note: "Three rounds of breathe in 4, hold 4, breathe out 6 while the Mac recovers, about 42 seconds. Skip any time.")
                         settingRow(isOn: $settings.breathTones,
                                    title: "Breath tones",
-                                   note: "A very soft tone at each change of the guided breath, so you can close your eyes. Follows Chimes.")
+                                   note: "A very soft tone counts each second, and a slightly higher one marks each change: breathe in, hold, breathe out. So you can close your eyes. Follows Chimes.")
                         settingRow(isOn: $settings.reflections,
                                    title: "Stoic reflection",
                                    note: "A different line from Marcus Aurelius, Seneca or Epictetus on each breath, to steady yourself while the Mac recovers.")

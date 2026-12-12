@@ -33,6 +33,7 @@ enum BreathPattern {
         var progress: Double    // 0...1 through the phase
         var secondsLeft: Int    // in this phase
         var finished: Bool
+        var secondInPhase = 0   // 0 at each change
     }
 
     static func state(at elapsed: Double) -> State {
@@ -45,7 +46,8 @@ enum BreathPattern {
         for phase in phases {
             if inRound < phase.seconds {
                 return State(round: round + 1, phase: phase, progress: inRound / phase.seconds,
-                             secondsLeft: Int(ceil(phase.seconds - inRound)), finished: false)
+                             secondsLeft: Int(ceil(phase.seconds - inRound)), finished: false,
+                             secondInPhase: Int(inRound))
             }
             inRound -= phase.seconds
         }
