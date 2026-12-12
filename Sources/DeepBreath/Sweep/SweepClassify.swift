@@ -67,19 +67,23 @@ enum SweepClassifier {
         // 3. Name, download source and PDF text, scored per business.
         let source = SweepText.normalise(item.whereFrom.joined(separator: " "))
         let pdf = item.isFolder ? "" : SweepText.normalise(SweepFiles.pdfText(item.url))
+        // A folder is also judged by the names of what is inside it.
+        let inside = item.isFolder ? SweepText.normalise(insideNames(item.url).joined(separator: " ")) : ""
         var best: (index: Int, score: Int, reason: String, word: String?, nameHit: Bool)?
         for (i, b) in businesses.enumerated() {
             let n = SweepText.hits(b.keywords, in: name)
             let s = SweepText.hits(b.keywords, in: source)
             let p = SweepText.hits(b.keywords, in: pdf)
-            let score = n.count * 5 + s.count * 3 + min(p.count, 4) * 2
+            let f = SweepText.hits(b.keywords, in: inside)
+            let score = n.count * 5 + s.count * 3 + min(p.count, 4) * 2 + min(f.count, 3) * 2
             guard score > 0 else { continue }
             var reason: String
             if let w = n.first { reason = "The name says \u{201C}\(w)\u{201D}" }
             else if let w = s.first { reason = "Downloaded from an address with \u{201C}\(w)\u{201D}" }
+            else if let w = f.first { reason = "Files inside are named with \u{201C}\(w)\u{201D}" }
             else { reason = "The PDF mentions \u{201C}\(p.first ?? "")\u{201D}" }
             if best == nil || score > best!.score {
-                best = (i, score, reason, n.first ?? s.first ?? p.first, !n.isEmpty)
+                best = (i, score, reason, n.first ?? s.first ?? f.first ?? p.first, !n.isEmpty)
             }
         }
         if let best {
@@ -92,6 +96,20 @@ enum SweepClassifier {
 
         return SweepSuggestion(choice: .leave, subfolder: nil,
                                reason: "No clear signal yet; your choice teaches it", strong: false, ruleToken: kindToken)
+    }
+
+    /// Names of up to 200 items inside a folder, two levels deep.
+    static func insideNames(_ folder: URL) -> [String] {
+        let fm = FileManager.default
+        var names: [String] = []
+        guard let e = fm.enumerator(at: folder, includingPropertiesForKeys: nil,
+                                    options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
+        for case let url as URL in e {
+            if e.level > 2 { e.skipDescendants(); continue }
+            names.append(url.deletingPathExtension().lastPathComponent)
+            if names.count >= 200 { break }
+        }
+        return names
     }
 
     /// The home's subfolder that best fits the item, by shared words.

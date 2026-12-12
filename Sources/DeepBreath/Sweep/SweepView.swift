@@ -103,8 +103,10 @@ struct HomeRow: View {
     let candidate: HomeCandidate
     let chosen: Bool
     let onChoose: () -> Void
+    @State private var peeking = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(candidate.name).font(Typeface.body(14, weight: .semibold))
@@ -115,11 +117,17 @@ struct HomeRow: View {
                 }
             }
             Spacer()
+            Button(peeking ? "Hide" : "Look inside") { peeking.toggle() }
+                .buttonStyle(PaperButtonStyle(compact: true))
             if chosen {
                 HStack(spacing: 6) { StatusMark(kind: .done); Text("Chosen").font(Typeface.body(13)) }
             } else {
                 Button("Use this", action: onChoose).buttonStyle(PaperButtonStyle(compact: true))
             }
+        }
+        if peeking {
+            FolderPeek(root: URL(fileURLWithPath: candidate.path, isDirectory: true), maxHeight: 200)
+        }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
     }
@@ -131,6 +139,7 @@ struct CardView: View {
     @EnvironmentObject private var sweep: SweepEngine
     @EnvironmentObject private var store: SweepStore
     @State private var makeRule = false
+    @State private var peeking = false
     @State private var newFolderFor: Int?
     @State private var newFolderName = ""
 
@@ -149,6 +158,23 @@ struct CardView: View {
                                 Text(card.item.name).font(Typeface.heading(24)).tracking(-0.4)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Text(meta(card.item)).font(Typeface.body(13)).foregroundStyle(Paper.stone)
+                                HStack(spacing: 8) {
+                                    if card.item.isFolder {
+                                        Button(peeking ? "Hide contents" : "Look inside") { peeking.toggle() }
+                                            .buttonStyle(PaperButtonStyle(compact: true))
+                                    }
+                                    if !(card.item.isFolder && peeking) {
+                                        Button("Show in Finder") {
+                                            NSWorkspace.shared.activateFileViewerSelecting([card.item.url])
+                                        }
+                                        .buttonStyle(PaperButtonStyle(compact: true))
+                                    }
+                                }
+                                .padding(.top, 6)
+                                if card.item.isFolder && peeking {
+                                    FolderPeek(root: card.item.url, maxHeight: 220)
+                                        .padding(.top, 6)
+                                }
                             }
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Suggested: \(sweep.label(card.suggestion.choice, card.suggestion.subfolder))")
@@ -266,12 +292,13 @@ struct CardView: View {
     private func pick(_ choice: SweepChoice, subfolder: String?) {
         sweep.choose(choice, subfolder: subfolder, makeRule: makeRule)
         makeRule = false
+        peeking = false
     }
 
     private func meta(_ item: SweepItem) -> String {
         var parts = ["On the \(item.place.name)"]
         if let m = item.modified { parts.append("changed \(m.formatted(date: .abbreviated, time: .omitted))") }
-        parts.append(item.isFolder ? "\(item.itemCount) items" : Fmt.gbLabel(item.size))
+        parts.append(item.isFolder ? "folder of \(item.itemCount) item\(item.itemCount == 1 ? "" : "s")" : Fmt.gbLabel(item.size))
         if let host = item.whereFrom.compactMap({ URL(string: $0)?.host }).first { parts.append("from \(host)") }
         return parts.joined(separator: " · ")
     }
